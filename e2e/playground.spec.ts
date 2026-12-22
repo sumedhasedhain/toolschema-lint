@@ -55,7 +55,7 @@ test('filters by tool and provider with the keyboard, and jumps to the line', as
 });
 
 test('rewrites, holds back changes until asked, and loads the result', async ({ page }) => {
-  await editor(page).fill(tool({ properties: { p: { const: 'x', description: 'P.' } } }));
+  await editor(page).fill(tool({ properties: { p: { type: 'string', const: 'x', description: 'P.' } } }));
   const fix = page.getByRole('region', { name: 'Rewrite' });
   await fix.getByLabel('For').selectOption('openai-strict');
   await expect(fix).toContainText('No rewrites to apply. 2 held back');
