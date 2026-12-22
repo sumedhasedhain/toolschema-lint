@@ -451,11 +451,13 @@ const lists = (s: JsonObject, names: Set<string>) => {
 
 /**
  * Collects the names that this schema, or one that describes the same value, defines or asks for.
- * False if they cannot all be known. `defined`: only the names under properties.
+ * False if they cannot all be known. `defined`: only the names under properties, and false if one of
+ * the schemas also has a say about names it does not list.
  */
 function namesIn(s: Json, into: Set<string>, defined = false): boolean {
   if (!isObject(s)) return true;
   if (['$ref', '$dynamicRef'].some((k) => Object.hasOwn(s, k))) return false;
+  if (defined && Object.hasOwn(s, 'additionalProperties')) return false;
   const add = (v: Json | undefined) => {
     if (Array.isArray(v) && !defined) for (const x of v) if (typeof x === 'string') into.add(x);
   };
@@ -673,7 +675,7 @@ function allowNull(p: Json): Json {
 
 /** OpenAI's documented way to say "optional" in strict mode: required, and may be null. */
 export function requireAll(s: JsonObject, missing: string[], together: boolean): Offer {
-  const { properties: _, ...beside } = s;
+  const { properties: _, additionalProperties: _own, ...beside } = s;
   const names = new Set<string>();
   if (together || !namesIn(beside, names, true) || missing.some((k) => names.has(k)))
     return 'another schema describes the same object, and the two would disagree on null.';
