@@ -1,0 +1,37 @@
+[
+  {
+    "name": "save_outline",
+    "description": "Saves a document outline. Use it after the user has approved the headings.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "$ref": "#/$defs/heading",
+          "description": "The top heading."
+        }
+      },
+      "required": ["root"],
+      "additionalProperties": false,
+      "$defs": {
+        "heading": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "Heading text."
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/heading"
+              },
+              "description": "Headings below this one."
+            }
+          },
+          "required": ["text", "children"],
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,8 @@
+$ toolschema-lint examples/bookings.json --fix
+
+--- standard output ---
+
+--- standard error ---
+toolschema-lint: --fix needs exactly one --target, because providers need different rewrites.
+
+--- exit code 2 ---

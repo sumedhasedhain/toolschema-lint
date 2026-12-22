@@ -1,0 +1,1206 @@
+$ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
+
+--- standard output ---
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "toolschema-lint",
+          "semanticVersion": "0.1.0",
+          "informationUri": "https://github.com/sumedhasedhain/toolschema-lint",
+          "rules": [
+            {
+              "id": "openai/tool-name",
+              "shortDescription": {
+                "text": "Tool name must be 1 to 64 letters, digits, underscores or dashes"
+              },
+              "fullDescription": {
+                "text": "Tool name must be 1 to 64 letters, digits, underscores or dashes. Source checked 2026-12-22: \"Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 64.\""
+              },
+              "helpUri": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "openai",
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai/tool-count",
+              "shortDescription": {
+                "text": "Fewer than 20 functions at the start of a turn"
+              },
+              "fullDescription": {
+                "text": "Fewer than 20 functions at the start of a turn. Source checked 2026-12-22: \"Aim for fewer than 20 functions available at the start of a turn at any one time, though this is just a soft suggestion.\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/function-calling",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "openai",
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai/strict-omitted",
+              "shortDescription": {
+                "text": "Responses may silently turn strict mode off when strict is omitted"
+              },
+              "fullDescription": {
+                "text": "Responses may silently turn strict mode off when strict is omitted. Source checked 2026-12-22: \"Responses requests will attempt to normalize your schema into strict mode when possible, and will fall back to non-strict, best-effort function calling if the schema cannot be made compatible with strict mode.\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/function-calling",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/root-object",
+              "shortDescription": {
+                "text": "The root schema must have type \"object\""
+              },
+              "fullDescription": {
+                "text": "The root schema must have type \"object\". Source checked 2026-12-22: \"Root objects must not be anyOf and must be an object\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/additional-properties",
+              "shortDescription": {
+                "text": "Every object needs additionalProperties: false"
+              },
+              "fullDescription": {
+                "text": "Every object needs additionalProperties: false. Source checked 2026-12-22: \"additionalProperties must be set to false for each object in the parameters.\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/function-calling",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/all-required",
+              "shortDescription": {
+                "text": "Every property must be listed in required"
+              },
+              "fullDescription": {
+                "text": "Every property must be listed in required. Source checked 2026-12-22: \"All fields in properties must be marked as required.\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/function-calling",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/unsupported-keyword",
+              "shortDescription": {
+                "text": "Composition and conditional keywords that strict mode refuses"
+              },
+              "fullDescription": {
+                "text": "Composition and conditional keywords that strict mode refuses. Source checked 2026-12-22: \"Composition: allOf, not, dependentRequired, dependentSchemas, if, then, else\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/one-of",
+              "shortDescription": {
+                "text": "oneOf is not on the supported list"
+              },
+              "fullDescription": {
+                "text": "oneOf is not on the supported list. Source checked 2026-12-22: \"schema_composition flags oneOf or not.\""
+              },
+              "helpUri": "https://github.com/openai/openai-node/blob/main/examples/client/job-inputs.md#check-strict-schemas",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/format",
+              "shortDescription": {
+                "text": "Only nine string formats are accepted"
+              },
+              "fullDescription": {
+                "text": "Only nine string formats are accepted. Source checked 2026-12-22: \"format accepts the following string formats. [...] date-time [...] time [...] date [...] duration [...] email [...] hostname [...] ipv4 [...] ipv6 [...] uuid\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/ref-siblings",
+              "shortDescription": {
+                "text": "A $ref should stand alone"
+              },
+              "fullDescription": {
+                "text": "A $ref should stand alone. Source checked 2026-12-22: \"If you get schema_ref_siblings, use the local $ref on its own or replace it with the full schema.\""
+              },
+              "helpUri": "https://github.com/openai/openai-node/blob/main/examples/client/job-inputs.md#check-strict-schemas",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/missing-type",
+              "shortDescription": {
+                "text": "Arrays need items, and schemas need a type"
+              },
+              "fullDescription": {
+                "text": "Arrays need items, and schemas need a type. Source checked 2026-12-22: \"If you supply an empty item schema, schema_missing_type points to /schema/properties/@0/items/type.\""
+              },
+              "helpUri": "https://github.com/openai/openai-node/blob/main/examples/client/job-inputs.md#check-strict-schemas",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/unlisted-keyword",
+              "shortDescription": {
+                "text": "Keyword is not on the strict mode list"
+              },
+              "fullDescription": {
+                "text": "Keyword is not on the strict mode list. Source checked 2026-12-22: \"Structured Outputs supports a subset of the JSON Schema language. [...] Structured Outputs supports these JSON Schema types and keywords.\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/size-limits",
+              "shortDescription": {
+                "text": "Limits on nesting, properties, enum values and total string size"
+              },
+              "fullDescription": {
+                "text": "Limits on nesting, properties, enum values and total string size. Source checked 2026-12-22: \"The root schema and each definition have separate limits of 5,000 object properties. [...] Schemas support up to 10 levels of nesting. [...] up to 120,000 Unicode code points. [...] the limit of 1,000 values per schema. [...] more than 250 values, its string values can total up to 15,000 Unicode code points.\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
+              "id": "anthropic/tool-name",
+              "shortDescription": {
+                "text": "Tool name must be 1 to 128 letters, digits, underscores or dashes"
+              },
+              "fullDescription": {
+                "text": "Tool name must be 1 to 128 letters, digits, underscores or dashes. Source checked 2026-12-22: \"Must match the regex ^[a-zA-Z0-9_-]{1,128}$.\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic",
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic/root-object",
+              "shortDescription": {
+                "text": "The root schema must have type \"object\""
+              },
+              "fullDescription": {
+                "text": "The root schema must have type \"object\". Source checked 2026-12-22: \"input_schema: object [...] type: \"object\"\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/api/messages/create",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic",
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/additional-properties",
+              "shortDescription": {
+                "text": "Every object needs additionalProperties: false"
+              },
+              "fullDescription": {
+                "text": "Every object needs additionalProperties: false. Source checked 2026-12-22: \"required and additionalProperties (must be set to false for objects) [...] These features return a 400 error with details: [...] additionalProperties set to anything other than false\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/unsupported-keyword",
+              "shortDescription": {
+                "text": "oneOf, not and numeric constraints return a 400 error"
+              },
+              "fullDescription": {
+                "text": "oneOf, not and numeric constraints return a 400 error. Source checked 2026-12-22: \"These features return a 400 error with details: [...] oneOf (use anyOf instead) [...] not [...] Numerical constraints (such as minimum, maximum, multipleOf)\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/array-limits",
+              "shortDescription": {
+                "text": "Only minItems 0 or 1 is supported on arrays"
+              },
+              "fullDescription": {
+                "text": "Only minItems 0 or 1 is supported on arrays. Source checked 2026-12-22: \"These features return a 400 error with details: [...] Array constraints beyond minItems of 0 or 1\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/any-of-siblings",
+              "shortDescription": {
+                "text": "anyOf cannot sit beside type or properties"
+              },
+              "fullDescription": {
+                "text": "anyOf cannot sit beside type or properties. Source checked 2026-12-22: \"These features return a 400 error with details: [...] anyOf in the same schema object as keywords such as type or properties (annotations such as title and description are fine)\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/all-of",
+              "shortDescription": {
+                "text": "allOf with conflicting or nested parts"
+              },
+              "fullDescription": {
+                "text": "allOf with conflicting or nested parts. Source checked 2026-12-22: \"These features return a 400 error with details: [...] allOf with schemas that conflict (for example, different type values) [...] allOf with two or more schemas when one of them directly contains $ref, anyOf, or allOf\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/enum-values",
+              "shortDescription": {
+                "text": "enum and const take simple values only"
+              },
+              "fullDescription": {
+                "text": "enum and const take simple values only. Source checked 2026-12-22: \"enum and const (strings, numbers, booleans, or nulls only) [...] These features return a 400 error with details: [...] Complex types within enums\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/enum-case",
+              "shortDescription": {
+                "text": "Enum values that differ only in capitalization"
+              },
+              "fullDescription": {
+                "text": "Enum values that differ only in capitalization. Source checked 2026-12-22: \"Compare enum values case-insensitively, and avoid enum values that differ only in capitalization.\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "anthropic-strict"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/recursive",
+              "shortDescription": {
+                "text": "Recursive definitions return a 400 error"
+              },
+              "fullDescription": {
+                "text": "Recursive definitions return a 400 error. Source checked 2026-12-22: \"These features return a 400 error with details: Recursive schemas that use $defs or definitions\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/root-ref",
+              "shortDescription": {
+                "text": "A reference to the root schema is accepted but cannot be filled"
+              },
+              "fullDescription": {
+                "text": "A reference to the root schema is accepted but cannot be filled. Source checked 2026-12-22: \"The API also accepts a reference to the root schema (\"$ref\": \"#\") outside $defs and definitions. On Claude 5.5 and earlier models, Claude can't nest a value there, so the output has an empty or invalid value, with no error.\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "ignored",
+                "targets": [
+                  "anthropic-strict"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/external-ref",
+              "shortDescription": {
+                "text": "External $ref returns a 400 error"
+              },
+              "fullDescription": {
+                "text": "External $ref returns a 400 error. Source checked 2026-12-22: \"External $ref (for example, '$ref': 'http://...')\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/length-ignored",
+              "shortDescription": {
+                "text": "minLength and maxLength are accepted but not enforced"
+              },
+              "fullDescription": {
+                "text": "minLength and maxLength are accepted but not enforced. Source checked 2026-12-22: \"The API accepts minLength and maxLength but doesn't enforce them, so check string lengths in your own code.\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "ignored",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/pattern",
+              "shortDescription": {
+                "text": "Regex features that pattern does not support"
+              },
+              "fullDescription": {
+                "text": "Regex features that pattern does not support. Source checked 2026-12-22: \"It doesn't support these features: [...] Backreferences to groups [...] Lookahead/lookbehind assertions [...] Word boundaries: \\b, \\B\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/format",
+              "shortDescription": {
+                "text": "String format is not on the strict mode list"
+              },
+              "fullDescription": {
+                "text": "String format is not on the strict mode list. Source checked 2026-12-22: \"String formats: date-time, time, date, duration, email, hostname, uri, ipv4, ipv6, uuid\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/non-standard-keyword",
+              "shortDescription": {
+                "text": "Keywords outside JSON Schema return a 400 error on later models"
+              },
+              "fullDescription": {
+                "text": "Keywords outside JSON Schema return a 400 error on later models. Source checked 2026-12-22: \"On later models, most keywords that aren't part of JSON Schema also return a 400 error that names the keyword: [...] OpenAPI's nullable and a custom x-order.\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/later-models",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/unlisted-keyword",
+              "shortDescription": {
+                "text": "Keyword is on neither the supported nor the unsupported list"
+              },
+              "fullDescription": {
+                "text": "Keyword is on neither the supported nor the unsupported list. Source checked 2026-12-22: \"You can use these features in a schema: [...]\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/request-limits",
+              "shortDescription": {
+                "text": "At most 20 strict tools, 24 optional and 16 union parameters per request"
+              },
+              "fullDescription": {
+                "text": "At most 20 strict tools, 24 optional and 16 union parameters per request. Source checked 2026-12-22: \"Strict tools per request [...] 20 [...] Optional parameters [...] 24 [...] Parameters with union types [...] 16 [...] These limits apply to the combined total across all strict schemas in a single request.\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/request-limits-later",
+              "shortDescription": {
+                "text": "At most 256 strict tools per request on later models"
+              },
+              "fullDescription": {
+                "text": "At most 256 strict tools per request on later models. Source checked 2026-12-22: \"On later models, the only complexity limits are 256 strict tools per request and the additional internal limits.\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "gemini/tool-name",
+              "shortDescription": {
+                "text": "Tool name must be 1 to 128 letters, digits, underscores, colons, dots or dashes"
+              },
+              "fullDescription": {
+                "text": "Tool name must be 1 to 128 letters, digits, underscores, colons, dots or dashes. Source checked 2026-12-22: \"Must be a-z, A-Z, 0-9, or contain underscores, colons, dots, and dashes, with a maximum length of 128.\""
+              },
+              "helpUri": "https://aistudio.google.com/api-reference/generate-content",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "gemini"
+                ]
+              }
+            },
+            {
+              "id": "gemini/description-required",
+              "shortDescription": {
+                "text": "A function declaration needs a description"
+              },
+              "fullDescription": {
+                "text": "A function declaration needs a description. Source checked 2026-12-22: \"description: required string [...] A brief description of the function.\""
+              },
+              "helpUri": "https://aistudio.google.com/api-reference/generate-content",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "gemini"
+                ]
+              }
+            },
+            {
+              "id": "gemini/root-object",
+              "shortDescription": {
+                "text": "The root schema must have type \"object\""
+              },
+              "fullDescription": {
+                "text": "The root schema must have type \"object\". Source checked 2026-12-22: \"Top-level function parameters must use \"type\": \"object\" and cannot be a top-level anyOf union.\""
+              },
+              "helpUri": "https://aistudio.google.com/docs/function-calling#limitations",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "gemini",
+                  "gemini-json"
+                ]
+              }
+            },
+            {
+              "id": "gemini/union-beside-type",
+              "shortDescription": {
+                "text": "anyOf or oneOf beside type is ignored"
+              },
+              "fullDescription": {
+                "text": "anyOf or oneOf beside type is ignored. Source checked 2026-12-22: \"The API ignores anyOf and oneOf on any node that also sets a sibling type (such as \"type\": \"object\" with properties).\""
+              },
+              "helpUri": "https://aistudio.google.com/docs/structured-output#combining-schemas",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "ignored",
+                "targets": [
+                  "gemini",
+                  "gemini-json"
+                ]
+              }
+            },
+            {
+              "id": "gemini/tool-count",
+              "shortDescription": {
+                "text": "Keep the active set to 10-20 tools"
+              },
+              "fullDescription": {
+                "text": "Keep the active set to 10-20 tools. Source checked 2026-12-22: \"Tool Selection: Keep active set to 10-20 tools maximum.\""
+              },
+              "helpUri": "https://aistudio.google.com/docs/function-calling#limitations",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "gemini",
+                  "gemini-json"
+                ]
+              }
+            },
+            {
+              "id": "gemini/type-array",
+              "shortDescription": {
+                "text": "type is a single value in the Schema object"
+              },
+              "fullDescription": {
+                "text": "type is a single value in the Schema object. Source checked 2026-12-22: \"type: required Type [...] STRING: String type. [...] NULL: Null type. [...] nullable: boolean [...] Indicates if the value may be null.\""
+              },
+              "helpUri": "https://aistudio.google.com/api-reference/generate-content",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "gemini"
+                ]
+              }
+            },
+            {
+              "id": "gemini/enum-strings",
+              "shortDescription": {
+                "text": "enum holds strings in the Schema object"
+              },
+              "fullDescription": {
+                "text": "enum holds strings in the Schema object. Source checked 2026-12-22: \"enum: string array [...] Possible values of the element of Type.STRING with enum format.\""
+              },
+              "helpUri": "https://aistudio.google.com/api-reference/generate-content",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "gemini"
+                ]
+              }
+            },
+            {
+              "id": "gemini/unknown-field",
+              "shortDescription": {
+                "text": "Not a field of the Schema object"
+              },
+              "fullDescription": {
+                "text": "Not a field of the Schema object. Source checked 2026-12-22: \"Represents a select subset of an OpenAPI 3.0 schema object. [...] default: [...] included here and ignored so that developers who send schemas with a default field don't get unknown-field errors.\""
+              },
+              "helpUri": "https://aistudio.google.com/api-reference/generate-content",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "gemini"
+                ]
+              }
+            },
+            {
+              "id": "gemini/ignored-keyword",
+              "shortDescription": {
+                "text": "Length, count and uniqueness keywords are ignored"
+              },
+              "fullDescription": {
+                "text": "Length, count and uniqueness keywords are ignored. Source checked 2026-12-22: \"minLength, maxLength, minProperties, maxProperties, uniqueItems, contains, minContains, and maxContains are ignored and not enforced.\""
+              },
+              "helpUri": "https://aistudio.google.com/api-reference/interactions-api",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "ignored",
+                "targets": [
+                  "gemini-json"
+                ]
+              }
+            },
+            {
+              "id": "gemini/all-of-ignored",
+              "shortDescription": {
+                "text": "allOf is ignored"
+              },
+              "fullDescription": {
+                "text": "allOf is ignored. Source checked 2026-12-22: \"allOf (not enforced): The API ignores allOf during schema compilation and does not enforce it during generation.\""
+              },
+              "helpUri": "https://aistudio.google.com/docs/structured-output#combining-schemas",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "ignored",
+                "targets": [
+                  "gemini-json"
+                ]
+              }
+            },
+            {
+              "id": "gemini/one-of-as-any-of",
+              "shortDescription": {
+                "text": "oneOf behaves like anyOf"
+              },
+              "fullDescription": {
+                "text": "oneOf behaves like anyOf. Source checked 2026-12-22: \"oneOf: Behaves like anyOf. The API does not enforce mutual exclusivity between branches.\""
+              },
+              "helpUri": "https://aistudio.google.com/docs/structured-output#combining-schemas",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "ignored",
+                "targets": [
+                  "gemini-json"
+                ]
+              }
+            },
+            {
+              "id": "gemini/unlisted-keyword",
+              "shortDescription": {
+                "text": "Keyword is not on the supported subset list"
+              },
+              "fullDescription": {
+                "text": "Keyword is not on the supported subset list. Source checked 2026-12-22: \"Gemini's structured output mode supports a subset of the JSON Schema specification.\""
+              },
+              "helpUri": "https://aistudio.google.com/docs/structured-output#json-schema-support",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "gemini-json"
+                ]
+              }
+            },
+            {
+              "id": "mcp/tool-name",
+              "shortDescription": {
+                "text": "Tool names should be 1 to 128 plain characters"
+              },
+              "fullDescription": {
+                "text": "Tool names should be 1 to 128 plain characters. Source checked 2026-12-22: \"Tool names SHOULD be between 1 and 128 characters in length (inclusive). [...] SHOULD be the only allowed characters: uppercase and lowercase ASCII letters (A-Z, a-z), digits (0-9), underscore (_), hyphen (-), and dot (.)\""
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "mcp/root-object",
+              "shortDescription": {
+                "text": "The root schema must have type \"object\""
+              },
+              "fullDescription": {
+                "text": "The root schema must have type \"object\". Source checked 2026-12-22: \"Tool arguments are always JSON objects, so type: \"object\" is required at the root.\""
+              },
+              "helpUri": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "mcp/no-parameters",
+              "shortDescription": {
+                "text": "Say explicitly that a tool takes no parameters"
+              },
+              "fullDescription": {
+                "text": "Say explicitly that a tool takes no parameters. Source checked 2026-12-22: \"{ \"type\": \"object\", \"additionalProperties\": false } - Recommended: explicitly accepts only empty objects\""
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "mcp/dialect",
+              "shortDescription": {
+                "text": "Only JSON Schema 2020-12 is sure to be supported"
+              },
+              "fullDescription": {
+                "text": "Only JSON Schema 2020-12 is sure to be supported. Source checked 2026-12-22: \"Implementations MUST support at least 2020-12 and SHOULD document which additional dialects they support\""
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic/index",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "mcp/remote-ref",
+              "shortDescription": {
+                "text": "Clients must not fetch a remote $ref"
+              },
+              "fullDescription": {
+                "text": "Clients must not fetch a remote $ref. Source checked 2026-12-22: \"Implementations MUST NOT automatically dereference $ref values that resolve to a network URI.\""
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic/index",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "ignored",
+                "targets": [
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "mcp/x-mcp-header",
+              "shortDescription": {
+                "text": "Invalid x-mcp-header annotations"
+              },
+              "fullDescription": {
+                "text": "Invalid x-mcp-header annotations. Source checked 2026-12-22: \"MUST match HTTP field-name token syntax [...] MUST be case-insensitively unique [...] MUST only be applied to parameters with primitive types [...] MUST only be applied to properties that are statically reachable from the schema root\""
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "quality/broken-schema",
+              "shortDescription": {
+                "text": "The schema is not a JSON object"
+              },
+              "fullDescription": {
+                "text": "The schema is not a JSON object. A heuristic of this tool, not a provider rule."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "heuristic",
+                "targets": []
+              }
+            },
+            {
+              "id": "quality/unresolved-ref",
+              "shortDescription": {
+                "text": "$ref points to nothing"
+              },
+              "fullDescription": {
+                "text": "$ref points to nothing. A heuristic of this tool, not a provider rule."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "heuristic",
+                "targets": []
+              }
+            },
+            {
+              "id": "quality/required-undefined",
+              "shortDescription": {
+                "text": "required names a property that is not defined"
+              },
+              "fullDescription": {
+                "text": "required names a property that is not defined. A heuristic of this tool, not a provider rule."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "heuristic",
+                "targets": []
+              }
+            },
+            {
+              "id": "quality/missing-description",
+              "shortDescription": {
+                "text": "Tool without a description"
+              },
+              "fullDescription": {
+                "text": "Tool without a description. A heuristic of this tool, not a provider rule."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "heuristic",
+                "targets": []
+              }
+            },
+            {
+              "id": "quality/duplicate-description",
+              "shortDescription": {
+                "text": "Tools with the same description"
+              },
+              "fullDescription": {
+                "text": "Tools with the same description. A heuristic of this tool, not a provider rule."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "heuristic",
+                "targets": []
+              }
+            },
+            {
+              "id": "quality/ambiguous-name",
+              "shortDescription": {
+                "text": "Tool names that are easy to confuse"
+              },
+              "fullDescription": {
+                "text": "Tool names that are easy to confuse. A heuristic of this tool, not a provider rule."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "heuristic",
+                "targets": []
+              }
+            },
+            {
+              "id": "quality/undescribed-parameter",
+              "shortDescription": {
+                "text": "Parameter without a description"
+              },
+              "fullDescription": {
+                "text": "Parameter without a description. A heuristic of this tool, not a provider rule."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "heuristic",
+                "targets": []
+              }
+            },
+            {
+              "id": "quality/unexplained-enum",
+              "shortDescription": {
+                "text": "Enum whose values are not explained"
+              },
+              "fullDescription": {
+                "text": "Enum whose values are not explained. A heuristic of this tool, not a provider rule."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "heuristic",
+                "targets": []
+              }
+            },
+            {
+              "id": "quality/deep-nesting",
+              "shortDescription": {
+                "text": "Objects and arrays nested more than 5 deep"
+              },
+              "fullDescription": {
+                "text": "Objects and arrays nested more than 5 deep. A heuristic of this tool, not a provider rule."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "heuristic",
+                "targets": []
+              }
+            }
+          ]
+        }
+      },
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "ruleId": "anthropic-strict/recursive",
+          "ruleIndex": 22,
+          "level": "error",
+          "message": {
+            "text": "save_outline: This $ref is recursive. Use a flat array in which each item names its parent."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/outline.json"
+                },
+                "region": {
+                  "startLine": 9,
+                  "startColumn": 11
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/0/input_schema/properties/root/$ref"
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "effect": "rejected",
+            "targets": [
+              "anthropic-strict"
+            ]
+          }
+        },
+        {
+          "ruleId": "anthropic-strict/recursive",
+          "ruleIndex": 22,
+          "level": "error",
+          "message": {
+            "text": "save_outline: This $ref is recursive. Use a flat array in which each item names its parent."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/outline.json"
+                },
+                "region": {
+                  "startLine": 26,
+                  "startColumn": 17
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "/0/input_schema/$defs/heading/properties/children/items/$ref"
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "effect": "rejected",
+            "targets": [
+              "anthropic-strict"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
+
+--- standard error ---
+
+--- exit code 1 ---

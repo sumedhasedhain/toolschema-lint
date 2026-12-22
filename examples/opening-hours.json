@@ -1,0 +1,23 @@
+[
+  {
+    "type": "function",
+    "name": "get_opening_hours",
+    "description": "Returns the opening hours of one library branch for one day. Use it when the user asks when a branch is open.",
+    "strict": true,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "description": "Branch name, for example \"Harbour\"."
+        },
+        "day": {
+          "type": "string",
+          "description": "Day of the week in English, for example \"Monday\"."
+        }
+      },
+      "required": ["branch", "day"],
+      "additionalProperties": false
+    }
+  }
+]

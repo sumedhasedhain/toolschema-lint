@@ -1,0 +1,91 @@
+$ toolschema-lint examples/bookings.json
+
+--- standard output ---
+examples/bookings.json: 2 tools, MCP tool list, about 370 tokens (estimate, 4 characters each)
+
+  tool            openai    openai-strict  anthropic  anthropic-strict  anthropic-strict-later  gemini    gemini-json  mcp
+  search_flights  ok        rejected       ok         rejected          rejected                unlisted  unlisted     ok
+  pay.booking     rejected  rejected       rejected   rejected          rejected                unlisted  ignored      ok
+
+examples/bookings.json:6:7 error openai-strict/additional-properties [fix changes meaning]
+  search_flights: This object must set additionalProperties to false. (openai-strict)
+examples/bookings.json:8:9 error openai-strict/all-required [fix changes meaning]
+  search_flights: "passengers", "cabin" are not in required. Require them and allow null instead. (openai-strict)
+examples/bookings.json:6:7 error anthropic-strict/additional-properties [fix changes meaning]
+  search_flights: This object must set additionalProperties to false. (anthropic-strict, anthropic-strict-later)
+examples/bookings.json:26:13 error anthropic-strict/unsupported-keyword [fix changes meaning]
+  search_flights: minimum returns a 400 error in strict mode. (anthropic-strict, anthropic-strict-later)
+examples/bookings.json:27:13 error anthropic-strict/unsupported-keyword [fix changes meaning]
+  search_flights: maximum returns a 400 error in strict mode. (anthropic-strict, anthropic-strict-later)
+examples/bookings.json:32:13 warning gemini/enum-strings [fix changes meaning]
+  search_flights: enum has values that are not strings. The Schema object defines it as strings. (gemini)
+examples/bookings.json:12:13 warning gemini/unlisted-keyword [fix changes meaning]
+  search_flights: pattern is not on the provider's list of supported schema keywords. (gemini-json)
+examples/bookings.json:17:13 warning gemini/unlisted-keyword [fix changes meaning]
+  search_flights: pattern is not on the provider's list of supported schema keywords. (gemini-json)
+examples/bookings.json:32:13 warning quality/unexplained-enum
+  search_flights: Nothing explains the values of "cabin". Say in the description what each one means.
+examples/bookings.json:39:7 error openai/tool-name
+  pay.booking: Tool name "pay.booking" is not 1 to 64 letters, digits, underscores or dashes. (openai, openai-strict)
+examples/bookings.json:39:7 error anthropic/tool-name
+  pay.booking: Tool name "pay.booking" is not 1 to 128 letters, digits, underscores or dashes. (anthropic, anthropic-strict, anthropic-strict-later)
+examples/bookings.json:49:13 error anthropic-strict/unsupported-keyword [fix]
+  pay.booking: oneOf returns a 400 error in strict mode. Use anyOf. (anthropic-strict, anthropic-strict-later)
+examples/bookings.json:49:13 warning openai-strict/one-of [fix]
+  pay.booking: oneOf is not listed as supported, and OpenAI's example linter flags it. Use anyOf. (openai-strict)
+examples/bookings.json:53:19 warning openai-strict/missing-type [fix]
+  pay.booking: This schema has no type. (openai-strict)
+examples/bookings.json:68:19 warning openai-strict/missing-type [fix]
+  pay.booking: This schema has no type. (openai-strict)
+examples/bookings.json:89:13 warning anthropic-strict/length-ignored [fix changes meaning]
+  pay.booking: minLength is accepted but not enforced. Check it in your own code. (anthropic-strict, anthropic-strict-later)
+examples/bookings.json:90:13 warning anthropic-strict/length-ignored [fix changes meaning]
+  pay.booking: maxLength is accepted but not enforced. Check it in your own code. (anthropic-strict, anthropic-strict-later)
+examples/bookings.json:85:9 warning gemini/unknown-field [fix changes meaning]
+  pay.booking: additionalProperties is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
+examples/bookings.json:86:9 warning gemini/unknown-field
+  pay.booking: $defs is not a field of the Gemini Schema object. Write the schema out, or send it as parametersJsonSchema. (gemini)
+examples/bookings.json:45:13 warning gemini/unknown-field [fix]
+  pay.booking: $ref is not a field of the Gemini Schema object. Write the schema out, or send it as parametersJsonSchema. (gemini)
+examples/bookings.json:49:13 warning gemini/unknown-field [fix]
+  pay.booking: oneOf is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
+examples/bookings.json:63:17 warning gemini/unknown-field [fix changes meaning]
+  pay.booking: additionalProperties is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
+examples/bookings.json:54:21 warning gemini/unknown-field [fix]
+  pay.booking: const is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
+examples/bookings.json:79:17 warning gemini/unknown-field [fix changes meaning]
+  pay.booking: additionalProperties is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
+examples/bookings.json:69:21 warning gemini/unknown-field [fix]
+  pay.booking: const is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
+examples/bookings.json:89:13 warning gemini/ignored-keyword [fix changes meaning]
+  pay.booking: minLength is accepted but not enforced. Check it in your own code. (gemini-json)
+examples/bookings.json:90:13 warning gemini/ignored-keyword [fix changes meaning]
+  pay.booking: maxLength is accepted but not enforced. Check it in your own code. (gemini-json)
+examples/bookings.json:49:13 warning gemini/one-of-as-any-of [fix]
+  pay.booking: oneOf is treated as anyOf: a value matching several branches is not refused. (gemini-json)
+examples/bookings.json:54:21 warning gemini/unlisted-keyword [fix]
+  pay.booking: const is not on the provider's list of supported schema keywords. (gemini-json)
+examples/bookings.json:69:21 warning gemini/unlisted-keyword [fix]
+  pay.booking: const is not on the provider's list of supported schema keywords. (gemini-json)
+
+Sources
+  openai-strict/additional-properties: https://developers.openai.com/api/docs/guides/function-calling (checked 2026-12-22)
+  openai-strict/all-required: https://developers.openai.com/api/docs/guides/function-calling (checked 2026-12-22)
+  anthropic-strict/additional-properties: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules (checked 2026-12-22)
+  anthropic-strict/unsupported-keyword: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules (checked 2026-12-22)
+  gemini/enum-strings: https://aistudio.google.com/api-reference/generate-content (checked 2026-12-22)
+  gemini/unlisted-keyword: https://aistudio.google.com/docs/structured-output#json-schema-support (checked 2026-12-22)
+  openai/tool-name: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create (checked 2026-12-22)
+  anthropic/tool-name: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools (checked 2026-12-22)
+  openai-strict/one-of: https://github.com/openai/openai-node/blob/main/examples/client/job-inputs.md#check-strict-schemas (checked 2026-12-22)
+  openai-strict/missing-type: https://github.com/openai/openai-node/blob/main/examples/client/job-inputs.md#check-strict-schemas (checked 2026-12-22)
+  anthropic-strict/length-ignored: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules (checked 2026-12-22)
+  gemini/unknown-field: https://aistudio.google.com/api-reference/generate-content (checked 2026-12-22)
+  gemini/ignored-keyword: https://aistudio.google.com/api-reference/interactions-api (checked 2026-12-22)
+  gemini/one-of-as-any-of: https://aistudio.google.com/docs/structured-output#combining-schemas (checked 2026-12-22)
+
+8 errors, 22 warnings, 0 info
+
+--- standard error ---
+
+--- exit code 1 ---

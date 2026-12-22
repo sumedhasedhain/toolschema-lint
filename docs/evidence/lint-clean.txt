@@ -1,0 +1,14 @@
+$ toolschema-lint examples/opening-hours.json --target openai-strict,mcp
+
+--- standard output ---
+examples/opening-hours.json: 1 tool, OpenAI Responses tools, about 107 tokens (estimate, 4 characters each)
+  note: OpenAI Responses and Gemini Interactions use the same tool shape; read as OpenAI Responses. Pass --from gemini-interactions if that is wrong.
+
+  tool               openai-strict  mcp
+  get_opening_hours  ok             ok
+
+No findings.
+
+--- standard error ---
+
+--- exit code 0 ---

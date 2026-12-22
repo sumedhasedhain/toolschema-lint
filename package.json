@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Lints LLM tool definitions for JSON Schema that one provider accepts and another rejects or ignores.",
   "license": "MIT",
+  "repository": "github:sumedhasedhain/toolschema-lint",
   "author": "Sumedha Sedhain",
   "type": "module",
   "engines": {

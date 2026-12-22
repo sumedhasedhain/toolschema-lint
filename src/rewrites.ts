@@ -336,6 +336,30 @@ export function closeObject(s: JsonObject, isRoot: boolean): Rewrite | undefined
   );
 }
 
+/** Spells out the type that const or enum values already imply. */
+export function typeFromLiterals(s: JsonObject): Rewrite | undefined {
+  const values = Object.hasOwn(s, 'const') ? [s.const as Json] : own(s, 'enum');
+  if (!Array.isArray(values) || !values.length || Object.hasOwn(s, 'nullable')) return undefined;
+  if (values.some((v) => typeof v === 'object' && v !== null)) return undefined;
+  const types = [
+    ...new Set(
+      values.map((v) =>
+        v === null
+          ? 'null'
+          : typeof v === 'number'
+            ? Number.isInteger(v)
+              ? 'integer'
+              : 'number'
+            : typeof v,
+      ),
+    ),
+  ];
+  const kept = types.filter((t) => t !== 'integer' || !types.includes('number'));
+  return safe('Added the type that the listed values already have.', () => {
+    s.type = kept.length === 1 ? (kept[0] as string) : kept;
+  });
+}
+
 const nullSchema = (): JsonObject => ({ type: 'null' });
 
 function allowNull(p: Json): Json {

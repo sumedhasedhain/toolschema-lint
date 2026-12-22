@@ -1,0 +1,97 @@
+{
+  "tools": [
+    {
+      "name": "search_flights",
+      "description": "Searches one-way flights. Use it when the user asks for flight options. Returns at most 20 offers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Departure airport, IATA code.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "to": {
+            "type": "string",
+            "description": "Arrival airport, IATA code.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Departure date."
+          },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "description": "Number of travellers."
+          },
+          "cabin": {
+            "type": "integer",
+            "enum": [1, 2, 3]
+          }
+        },
+        "required": ["from", "to", "date"]
+      }
+    },
+    {
+      "name": "pay.booking",
+      "description": "Pays for a held booking and returns the receipt number.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "booking": {
+            "$ref": "#/$defs/reference"
+          },
+          "method": {
+            "description": "How to pay: a stored card, or an invoice.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "card",
+                    "description": "Pay by stored card."
+                  },
+                  "card_id": {
+                    "type": "string",
+                    "description": "Stored card id."
+                  }
+                },
+                "required": ["kind", "card_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "invoice",
+                    "description": "Pay by invoice."
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "Where to send it."
+                  }
+                },
+                "required": ["kind", "email"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["booking", "method"],
+        "additionalProperties": false,
+        "$defs": {
+          "reference": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 6,
+            "description": "Six-character booking reference."
+          }
+        }
+      }
+    }
+  ]
+}

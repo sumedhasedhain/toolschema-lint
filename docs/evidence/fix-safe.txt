@@ -1,0 +1,148 @@
+$ toolschema-lint examples/bookings.json --fix --target gemini --no-quality
+
+--- standard output ---
+{
+  "tools": [
+    {
+      "name": "search_flights",
+      "description": "Searches one-way flights. Use it when the user asks for flight options. Returns at most 20 offers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Departure airport, IATA code.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "to": {
+            "type": "string",
+            "description": "Arrival airport, IATA code.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Departure date."
+          },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "description": "Number of travellers."
+          },
+          "cabin": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "date"
+        ]
+      }
+    },
+    {
+      "name": "pay.booking",
+      "description": "Pays for a held booking and returns the receipt number.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "booking": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 6,
+            "description": "Six-character booking reference."
+          },
+          "method": {
+            "description": "How to pay: a stored card, or an invoice.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "description": "Pay by stored card.",
+                    "enum": [
+                      "card"
+                    ]
+                  },
+                  "card_id": {
+                    "type": "string",
+                    "description": "Stored card id."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "card_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "description": "Pay by invoice.",
+                    "enum": [
+                      "invoice"
+                    ]
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "Where to send it."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "booking",
+          "method"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
+
+--- standard error ---
+fixed /tools/1/inputSchema/properties/booking/$ref gemini/unknown-field: Inlined #/$defs/reference.
+fixed /tools/1/inputSchema/properties/method/oneOf gemini/unknown-field: Replaced oneOf with anyOf; the branches cannot overlap, so nothing changes.
+fixed /tools/1/inputSchema/$defs gemini/unknown-field: Removed $defs; nothing refers to it any more.
+fixed /tools/1/inputSchema/properties/method/anyOf/0/properties/kind/const gemini/unknown-field: Replaced const with a one-value enum.
+fixed /tools/1/inputSchema/properties/method/anyOf/1/properties/kind/const gemini/unknown-field: Replaced const with a one-value enum.
+4 more rewrites change what the schema accepts. Review, then add --allow-changes.
+
+examples/bookings.json: 2 tools, MCP tool list, about 358 tokens (estimate, 4 characters each)
+
+  tool            gemini
+  search_flights  unlisted
+  pay.booking     unlisted
+
+examples/bookings.json:32:13 warning gemini/enum-strings [fix changes meaning]
+  search_flights: enum has values that are not strings. The Schema object defines it as strings. (gemini)
+examples/bookings.json:109:9 warning gemini/unknown-field [fix changes meaning]
+  pay.booking: additionalProperties is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
+examples/bookings.json:79:17 warning gemini/unknown-field [fix changes meaning]
+  pay.booking: additionalProperties is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
+examples/bookings.json:100:17 warning gemini/unknown-field [fix changes meaning]
+  pay.booking: additionalProperties is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
+
+Sources
+  gemini/enum-strings: https://aistudio.google.com/api-reference/generate-content (checked 2026-12-22)
+  gemini/unknown-field: https://aistudio.google.com/api-reference/generate-content (checked 2026-12-22)
+
+0 errors, 4 warnings, 0 info
+
+
+--- exit code 0 ---

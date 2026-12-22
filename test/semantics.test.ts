@@ -84,6 +84,8 @@ describe('safe rewrites accept and reject the same values', () => {
     ],
     ['nullable to type', 'anthropic-strict-later', { type: 'string', nullable: true }],
     ['annotations', 'gemini', { type: 'string', examples: ['a'], $comment: 'c', 'x-order': 1 }],
+    ['type of const', 'openai-strict', { const: 'x' }],
+    ['type of enum', 'openai-strict', { enum: ['a', 1, 1.5, null] }],
     ['open object', 'gemini', { type: 'object', additionalProperties: true }],
   ];
   it.each(cases)('%s (%s)', (_name, target, schema, defs) => {
@@ -104,8 +106,8 @@ describe('look-alikes are not called safe', () => {
       'openai-strict',
       {
         oneOf: [
-          { type: 'object', properties: { k: { const: 'x' } } },
-          { type: 'object', properties: { k: { const: 'y' } } },
+          { type: 'object', properties: { k: { type: 'string', const: 'x' } } },
+          { type: 'object', properties: { k: { type: 'string', const: 'y' } } },
         ],
       },
     ],

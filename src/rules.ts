@@ -341,7 +341,7 @@ const openai: Rule[] = [
     severity: 'error',
     source: cite(
       'openaiSchemas',
-      'format accepts the following string formats: date-time, time, date, duration, email, hostname, ipv4, ipv6, uuid',
+      'format accepts the following string formats. [...] date-time [...] time [...] date [...] duration [...] email [...] hostname [...] ipv4 [...] ipv6 [...] uuid',
     ),
     node: (n, _c, report) => format(n, OPENAI_FORMATS, report),
   },
@@ -383,7 +383,11 @@ const openai: Rule[] = [
       if (typesOf(s).includes('array') && !isObject(own(s, 'items')))
         report({ pointer: n.pointer, message: 'This array does not say what its items are.' });
       if (n.via && !['type', 'anyOf', 'oneOf', 'allOf', '$ref', 'not', 'if'].some((k) => has(s, k)))
-        report({ pointer: n.pointer, message: 'This schema has no type.' });
+        report({
+          pointer: n.pointer,
+          message: 'This schema has no type.',
+          rewrite: fix.typeFromLiterals(s),
+        });
     },
   },
   unlisted(
@@ -505,7 +509,7 @@ const anthropic: Rule[] = [
     severity: 'error',
     source: cite(
       'anthropicRules',
-      'required and additionalProperties (must be set to false for objects) [...] return a 400 error: additionalProperties set to anything other than false',
+      'required and additionalProperties (must be set to false for objects) [...] These features return a 400 error with details: [...] additionalProperties set to anything other than false',
     ),
     node: (n, _c, report) => closed(n, report),
   },
@@ -517,7 +521,7 @@ const anthropic: Rule[] = [
     severity: 'error',
     source: cite(
       'anthropicRules',
-      'These features return a 400 error with details: [...] oneOf (use anyOf instead); not; [...] Numerical constraints (such as minimum, maximum, multipleOf)',
+      'These features return a 400 error with details: [...] oneOf (use anyOf instead) [...] not [...] Numerical constraints (such as minimum, maximum, multipleOf)',
     ),
     note: 'exclusiveMinimum and exclusiveMaximum are read as covered by "such as".',
     node: (n, c, report) => {
@@ -595,7 +599,7 @@ const anthropic: Rule[] = [
     severity: 'error',
     source: cite(
       'anthropicRules',
-      'allOf with schemas that conflict (for example, different type values); allOf with two or more schemas when one of them directly contains $ref, anyOf, or allOf',
+      'These features return a 400 error with details: [...] allOf with schemas that conflict (for example, different type values) [...] allOf with two or more schemas when one of them directly contains $ref, anyOf, or allOf',
     ),
     note: 'The only conflict checked is different type values.',
     node: (n, _c, report) => {
@@ -626,7 +630,7 @@ const anthropic: Rule[] = [
     severity: 'error',
     source: cite(
       'anthropicRules',
-      'enum and const (strings, numbers, booleans, or nulls only) [...] return a 400 error with details: Complex types within enums',
+      'enum and const (strings, numbers, booleans, or nulls only) [...] These features return a 400 error with details: [...] Complex types within enums',
     ),
     node: (n, _c, report) => {
       const values = own(n.schema, 'enum');
@@ -737,7 +741,7 @@ const anthropic: Rule[] = [
     severity: 'error',
     source: cite(
       'anthropicRules',
-      "It doesn't support these features: Backreferences to groups; Lookahead/lookbehind assertions; Word boundaries: \\b, \\B",
+      "It doesn't support these features: [...] Backreferences to groups [...] Lookahead/lookbehind assertions [...] Word boundaries: \\b, \\B",
     ),
     note: 'The fourth item, "complex {n,m} quantifiers with large ranges", has no stated threshold and is not checked. The pattern is only read as text, never run.',
     node: (n, _c, report) => {
@@ -772,7 +776,7 @@ const anthropic: Rule[] = [
     severity: 'error',
     source: cite(
       'anthropicLater',
-      "On later models, most keywords that aren't part of JSON Schema also return a 400 error that names the keyword: OpenAPI's nullable and a custom x-order.",
+      "On later models, most keywords that aren't part of JSON Schema also return a 400 error that names the keyword: [...] OpenAPI's nullable and a custom x-order.",
     ),
     note: 'The page says "most", so an unusual keyword may still pass. example, ge, gt, le, lt, multiple_of, max_digits and decimal_places are reported only where the page says they fail: on an object, or next to anyOf or $ref.',
     node: (n, _c, report) => {
@@ -808,7 +812,7 @@ const anthropic: Rule[] = [
     severity: 'error',
     source: cite(
       'anthropicRules',
-      'Strict tools per request: 20. Optional parameters: 24. Parameters with union types: 16. These limits apply to the combined total across all strict schemas in a single request.',
+      'Strict tools per request [...] 20 [...] Optional parameters [...] 24 [...] Parameters with union types [...] 16 [...] These limits apply to the combined total across all strict schemas in a single request.',
     ),
     note: 'Assumes every tool in the file is sent as strict in one request. Definitions are counted once, however often they are referenced.',
     list: (tools, contexts, report) => {
@@ -899,7 +903,7 @@ const gemini: Rule[] = [
     severity: 'error',
     source: cite(
       'geminiReference',
-      'description: required string. A brief description of the function.',
+      'description: required string [...] A brief description of the function.',
     ),
     note: 'The page marks the field as required and does not state the error.',
     tool: (t, _c, report) => {
@@ -961,7 +965,7 @@ const gemini: Rule[] = [
     severity: 'warning',
     source: cite(
       'geminiReference',
-      'type: required Type. Possible values: STRING, NUMBER, INTEGER, BOOLEAN, ARRAY, OBJECT, NULL. [...] nullable: Indicates if the value may be null.',
+      'type: required Type [...] STRING: String type. [...] NULL: Null type. [...] nullable: boolean [...] Indicates if the value may be null.',
     ),
     node: (n, _c, report) => {
       if (Array.isArray(own(n.schema, 'type')))
@@ -980,7 +984,7 @@ const gemini: Rule[] = [
     severity: 'warning',
     source: cite(
       'geminiReference',
-      'enum: string array. Possible values of the element of Type.STRING with enum format.',
+      'enum: string array [...] Possible values of the element of Type.STRING with enum format.',
     ),
     node: (n, _c, report) => {
       const e = own(n.schema, 'enum');
@@ -1184,7 +1188,7 @@ const mcp: Rule[] = [
     severity: 'error',
     source: cite(
       'mcpHttp',
-      'MUST match HTTP field-name token syntax; MUST be case-insensitively unique; MUST only be applied to parameters with primitive types (integer, string, boolean); MUST only be applied to properties that are statically reachable from the schema root',
+      'MUST match HTTP field-name token syntax [...] MUST be case-insensitively unique [...] MUST only be applied to parameters with primitive types [...] MUST only be applied to properties that are statically reachable from the schema root',
     ),
     note: 'Clients on the Streamable HTTP transport must drop the whole tool. Other transports may ignore the annotation.',
     tool: (_t, c, report) => {
