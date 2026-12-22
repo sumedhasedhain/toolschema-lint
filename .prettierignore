@@ -1,0 +1,7 @@
+dist
+site/dist
+package-lock.json
+test-results
+playwright-report
+docs/evidence
+docs/rules.md
