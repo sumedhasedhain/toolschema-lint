@@ -140,7 +140,9 @@ examples/bookings.json:100:17 warning gemini/unknown-field [fix changes meaning]
 
 Sources
   gemini/enum-strings: https://aistudio.google.com/api-reference/generate-content (checked 2026-12-22)
+    "enum: string array [...] Possible values of the element of Type.STRING with enum format."
   gemini/unknown-field: https://aistudio.google.com/api-reference/generate-content (checked 2026-12-22)
+    "Represents a select subset of an OpenAPI 3.0 schema object. [...] default: [...] included here and ignored so that developers who send schemas with a default field don't get unknown-field errors."
 
 0 errors, 4 warnings, 0 info
 

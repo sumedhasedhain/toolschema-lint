@@ -45,6 +45,7 @@ examples/bookings.json:85:9 warning gemini/unknown-field [fix changes meaning]
   pay.booking: additionalProperties is not a field of the Gemini Schema object. Remove it, or send the schema as parametersJsonSchema. (gemini)
 examples/bookings.json:86:9 warning gemini/unknown-field
   pay.booking: $defs is not a field of the Gemini Schema object. Write the schema out, or send it as parametersJsonSchema. (gemini)
+  no rewrite: a $ref still points into the part that would move.
 examples/bookings.json:45:13 warning gemini/unknown-field [fix]
   pay.booking: $ref is not a field of the Gemini Schema object. Write the schema out, or send it as parametersJsonSchema. (gemini)
 examples/bookings.json:49:13 warning gemini/unknown-field [fix]
@@ -70,19 +71,33 @@ examples/bookings.json:69:21 warning gemini/unlisted-keyword [fix]
 
 Sources
   openai-strict/additional-properties: https://developers.openai.com/api/docs/guides/function-calling (checked 2026-12-22)
+    "additionalProperties must be set to false for each object in the parameters."
   openai-strict/all-required: https://developers.openai.com/api/docs/guides/function-calling (checked 2026-12-22)
+    "All fields in properties must be marked as required."
   anthropic-strict/additional-properties: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules (checked 2026-12-22)
+    "required and additionalProperties (must be set to false for objects) [...] These features return a 400 error with details: [...] additionalProperties set to anything other than false"
   anthropic-strict/unsupported-keyword: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules (checked 2026-12-22)
+    "These features return a 400 error with details: [...] oneOf (use anyOf instead) [...] not [...] Numerical constraints (such as minimum, maximum, multipleOf)"
   gemini/enum-strings: https://aistudio.google.com/api-reference/generate-content (checked 2026-12-22)
+    "enum: string array [...] Possible values of the element of Type.STRING with enum format."
   gemini/unlisted-keyword: https://aistudio.google.com/docs/structured-output#json-schema-support (checked 2026-12-22)
+    "Gemini's structured output mode supports a subset of the JSON Schema specification."
   openai/tool-name: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create (checked 2026-12-22)
+    "Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 64."
   anthropic/tool-name: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools (checked 2026-12-22)
+    "Must match the regex ^[a-zA-Z0-9_-]{1,128}$."
   openai-strict/one-of: https://github.com/openai/openai-node/blob/main/examples/client/job-inputs.md#check-strict-schemas (checked 2026-12-22)
+    "schema_composition flags oneOf or not."
   openai-strict/missing-type: https://github.com/openai/openai-node/blob/main/examples/client/job-inputs.md#check-strict-schemas (checked 2026-12-22)
+    "If you supply an empty item schema, schema_missing_type points to /schema/properties/@0/items/type."
   anthropic-strict/length-ignored: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules (checked 2026-12-22)
+    "The API accepts minLength and maxLength but doesn't enforce them, so check string lengths in your own code."
   gemini/unknown-field: https://aistudio.google.com/api-reference/generate-content (checked 2026-12-22)
+    "Represents a select subset of an OpenAPI 3.0 schema object. [...] default: [...] included here and ignored so that developers who send schemas with a default field don't get unknown-field errors."
   gemini/ignored-keyword: https://aistudio.google.com/api-reference/interactions-api (checked 2026-12-22)
+    "minLength, maxLength, minProperties, maxProperties, uniqueItems, contains, minContains, and maxContains are ignored and not enforced."
   gemini/one-of-as-any-of: https://aistudio.google.com/docs/structured-output#combining-schemas (checked 2026-12-22)
+    "oneOf: Behaves like anyOf. The API does not enforce mutual exclusivity between branches."
 
 8 errors, 22 warnings, 0 info
 

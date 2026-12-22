@@ -1,5 +1,5 @@
 import { fix } from '../src/fix.ts';
-import { FORMATS, type Parsed, extract, parseJson } from '../src/input.ts';
+import { FORMATS, type Parsed, checkNumbers, extract, parseJson } from '../src/input.ts';
 import { estimateTokens, lint } from '../src/lint.ts';
 import { type Position, locate } from '../src/locate.ts';
 import {
@@ -286,7 +286,6 @@ function drawFinding(f: Finding) {
                 href: f.source.url,
                 target: '_blank',
                 rel: 'noreferrer noopener',
-                title: f.source.quote,
               },
               `${new URL(f.source.url).hostname}, read ${f.source.checked}`,
             )
@@ -294,6 +293,13 @@ function drawFinding(f: Finding) {
         ' ',
         h('code', {}, f.rule),
       ),
+      f.source &&
+        h(
+          'details',
+          { class: 'meta' },
+          h('summary', {}, 'What the page says'),
+          h('q', {}, f.source.quote),
+        ),
     ),
   );
 }
@@ -332,6 +338,7 @@ function drawFix() {
       allowChanges,
       ...(from.value ? { from: from.value as Format } : {}),
     });
+    if (r.applied.length) checkNumbers(source.value);
     const left = lint(extract(r.doc, (from.value || undefined) as Format | undefined), {
       targets: [fixTarget],
       quality: false,
@@ -382,9 +389,22 @@ function drawFix() {
           'Put the rewritten definitions in the editor',
         ),
       );
+    if (r.withheld.length)
+      body.push(
+        h('p', {}, 'Not rewritten, because it could not be shown to be right:'),
+        h(
+          'ul',
+          { class: 'rewrites' },
+          ...r.withheld
+            .slice(0, 200)
+            .map((w) =>
+              h('li', {}, `${printable(w.reason)} `, h('code', {}, printable(w.pointer))),
+            ),
+        ),
+      );
   } catch (e) {
     if (!(e instanceof InputError)) throw e;
-    body.push(h('p', { class: 'error' }, e.message));
+    body.push(h('p', { class: 'error' }, `Not rewritten: ${e.message}`));
   }
   const section: HTMLElement = h(
     'section',

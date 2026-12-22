@@ -72,7 +72,7 @@ button:hover {
 }
 main {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
   gap: 1.25rem;
   padding: 1.25rem;
 }
@@ -180,7 +180,7 @@ tbody th {
   position: sticky;
   left: 0;
   background: var(--stock);
-  max-width: 14rem;
+  max-width: 9rem;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -198,6 +198,7 @@ td button {
 th button b,
 th button span {
   display: block;
+  white-space: normal;
   line-height: 1.3;
 }
 th button span {
@@ -262,6 +263,16 @@ button[aria-pressed='true'] {
 .meta a {
   color: var(--blue);
 }
+summary {
+  cursor: pointer;
+  width: fit-content;
+}
+q {
+  display: block;
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  border-left: 2px solid var(--rule);
+  color: var(--ink);
+}
 code {
   font: 0.8rem var(--mono);
 }
@@ -294,7 +305,8 @@ code {
 .empty {
   color: var(--soft);
 }
-@media (max-width: 900px) {
+/* Eight columns need the room. Below this the results go under the text. */
+@media (max-width: 1200px) {
   main {
     grid-template-columns: minmax(0, 1fr);
     padding: 0.75rem;

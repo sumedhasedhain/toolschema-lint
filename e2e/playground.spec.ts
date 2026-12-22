@@ -71,6 +71,36 @@ test('rewrites, holds back changes until asked, and loads the result', async ({ 
   );
 });
 
+test('shows every column at common laptop widths', async ({ page }) => {
+  for (const width of [1280, 1366, 1440, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    const hidden = await page
+      .getByRole('region', { name: 'Result per tool' })
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(hidden, `${width} px`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('shows the quote without a mouse, and says what it did not rewrite', async ({ page }) => {
+  await editor(page).fill(
+    tool({
+      properties: { p: { $ref: 'a.json', description: 'P.' } },
+      $defs: { a: { $id: 'a.json', type: 'string' } },
+    }),
+  );
+  await page.getByText('What the page says').first().click();
+  await expect(page.locator('q').first()).toBeVisible();
+  const fix = page.getByRole('region', { name: 'Rewrite' });
+  await fix.getByLabel('For').selectOption('gemini');
+  await expect(fix).toContainText('the schema uses $id');
+  await accessible(page);
+
+  const big = tool({ properties: { p: { const: 'x', maximum: 7 } } });
+  await editor(page).fill(big.replace('7', '9223372036854775807'));
+  await expect(fix).toContainText('the number 9223372036854775807');
+  await expect(fix.getByRole('button')).toHaveCount(0);
+});
+
 test('explains empty, broken and hostile input', async ({ page }) => {
   await page.getByLabel('Sample').selectOption('Empty');
   await expect(page.getByRole('status')).toHaveText('Paste tool definitions, or choose a sample.');

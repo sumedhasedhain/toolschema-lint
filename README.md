@@ -69,9 +69,10 @@ Whatever the shape, the schema is checked against every target you select.
 | `gemini-json`            | Gemini Interactions `parameters`, or `parametersJsonSchema` |
 | `mcp`                    | MCP specification 2026-07-28                                |
 
-The words in the table mean: **rejected**, the page says it is refused; **ignored**, accepted but not
-enforced; **unlisted**, not on the provider's list and the page does not say what happens;
-**advice**, a recommendation. All rules, with quotes: [docs/rules.md](docs/rules.md).
+The words in the table mean: **rejected**, the page says it is refused, or it breaks something the
+page says must be so or is required (such a page does not always name the error); **ignored**,
+accepted, but not enforced or the value is lost; **unlisted**, not among what the page lists or
+describes, and the page does not say what happens; **advice**, a recommendation. All rules, with quotes: [docs/rules.md](docs/rules.md).
 
 There are also checks that do not depend on a provider: missing or duplicate descriptions, tool names
 that are easy to confuse, parameters without a description, enums nobody explains, deep nesting, and
@@ -93,8 +94,16 @@ and so on. `--allow-changes` adds rewrites that do change that, such as closing 
 `maximum` into the description where a provider refuses it. Each of those prints a warning that says
 what is lost.
 
-Two things people often call safe are not, and need `--allow-changes`: adding
-`additionalProperties: false`, and making an optional parameter required and nullable.
+Three things people often call safe are not, and need `--allow-changes`: adding
+`additionalProperties: false`; making an optional parameter required and nullable; and replacing
+`nullable: true` with `"null"` in the type. JSON Schema has no `nullable`, so a validator that follows
+it refused null before. The other way round, for `gemini`, `nullable` is read as Google defines it.
+
+Where a rewrite cannot be shown to be right for your schema, it is not made, and the output says why.
+Examples: `$id`, `$anchor` or a `$ref` that leads out of the schema makes it unclear what depends on a
+part; `unevaluatedProperties` gives `additionalProperties: true` a meaning; closing one part of an
+`allOf` would refuse the keys of the other. A file with a number that JavaScript cannot hold, such as
+9223372036854775807, is not rewritten at all (exit code 2), because it would be written back rounded.
 
 ### As a library
 
@@ -106,6 +115,9 @@ const findings = lint(parsed, { targets: ['anthropic-strict'] });
 const { doc, applied } = fix(parsed.doc, 'anthropic-strict');
 ```
 
+`fix` gets a parsed document, in which large numbers are already rounded. Call `checkNumbers(text)`
+first if you write the result back to a file; it throws if a number would change.
+
 There are no runtime dependencies.
 
 ## How it works
@@ -116,7 +128,7 @@ rules runs over the result. Rewrites come from the same rules and are repeated u
 to do. More in [docs/architecture.md](docs/architecture.md).
 
 The claim that a rewrite is safe is tested against an independent validator, Ajv, on hand-written
-cases and on 300 random schemas per target.
+cases and on 300 random schemas per target, with and without support for `nullable`.
 
 ## Limits
 
@@ -126,8 +138,11 @@ cases and on 300 random schemas per target.
 - Undocumented behaviour is left out or marked "unlisted". For example, no page read says how
   Anthropic treats a top-level `anyOf` without strict mode, so there is no rule for it.
 - Google documents some ignored keywords for structured output, not function calling. Those rules say so.
-- Not checked: Anthropic's unpublished grammar size limits, `input_examples`, MCP `outputSchema`,
-  fine-tuned OpenAI models, and property names.
+- Not checked: size limits that Anthropic and Google do not publish. Google answers declarations that
+  are too complex with `400 INVALID_ARGUMENT` and advises against recursion through required
+  properties or arrays with `minItems` above zero; no rule looks for that.
+- Also not checked: whether a `pattern` is a valid regular expression, `input_examples`, MCP
+  `outputSchema`, fine-tuned OpenAI models, and property names.
 - Token counts are characters divided by four, not a tokenizer.
 - Not a converter: it keeps the file in the shape you gave it.
 
@@ -144,8 +159,9 @@ This is a busy area, and close equivalents exist. Read on 2026-12-22:
   playground here. Its page mentions no command line.
 - [mcp-lint](https://github.com/robert19001-cmyk/mcp-lint) checks MCP tools for clients such as
   Cursor and VS Code, with a compatibility matrix, SARIF and safe fixes. It can read live servers.
-- [schemalint](https://docs.rs/crate/schemalint/1.1.0) checks schemas, including Zod and Pydantic
-  sources, against OpenAI and Anthropic structured output profiles, with SARIF.
+- [schemalint](https://docs.rs/crate/schemalint/1.4.0) (1.4.0, 2026-10-19) checks schemas,
+  including Zod and Pydantic sources, against dated OpenAI and Anthropic structured output profiles,
+  with SARIF.
 - [tool-schema](https://github.com/slegarraga/tool-schema) converts one schema into each provider's
   tool format, with warnings for lossy steps and a lint function. Use it if you want conversion.
 - OpenAI's SDK repository has an

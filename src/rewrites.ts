@@ -449,12 +449,15 @@ const lists = (s: JsonObject, names: Set<string>) => {
   return [...names].every((k) => isObject(props) && Object.hasOwn(props, k));
 };
 
-/** Names that this schema, or one that describes the same value, defines or asks for. */
-function namesIn(s: Json, into: Set<string>): boolean {
+/**
+ * Collects the names that this schema, or one that describes the same value, defines or asks for.
+ * False if they cannot all be known. `defined`: only the names under properties.
+ */
+function namesIn(s: Json, into: Set<string>, defined = false): boolean {
   if (!isObject(s)) return true;
   if (['$ref', '$dynamicRef'].some((k) => Object.hasOwn(s, k))) return false;
   const add = (v: Json | undefined) => {
-    if (Array.isArray(v)) for (const x of v) if (typeof x === 'string') into.add(x);
+    if (Array.isArray(v) && !defined) for (const x of v) if (typeof x === 'string') into.add(x);
   };
   if (isObject(s.properties)) for (const k of Object.keys(s.properties)) into.add(k);
   add(own(s, 'required'));
@@ -472,7 +475,7 @@ function namesIn(s: Json, into: Set<string>): boolean {
       parts.push(...Object.values(v));
     }
   }
-  return parts.every((p) => namesIn(p, into));
+  return parts.every((p) => namesIn(p, into, defined));
 }
 
 /** {type: T, anyOf: [...]} is {anyOf: [{type: T, ...}, ...]} when type is the only sibling. */
@@ -670,7 +673,9 @@ function allowNull(p: Json): Json {
 
 /** OpenAI's documented way to say "optional" in strict mode: required, and may be null. */
 export function requireAll(s: JsonObject, missing: string[], together: boolean): Offer {
-  if (together)
+  const { properties: _, ...beside } = s;
+  const names = new Set<string>();
+  if (together || !namesIn(beside, names, true) || missing.some((k) => names.has(k)))
     return 'another schema describes the same object, and the two would disagree on null.';
   return changes(
     `Made ${missing.map((m) => JSON.stringify(m)).join(', ')} required and nullable. The model now sends null instead of leaving it out, so treat null as absent.`,

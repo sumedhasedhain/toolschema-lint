@@ -72,6 +72,44 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
               }
             },
             {
+              "id": "openai/invalid-schema",
+              "shortDescription": {
+                "text": "Every keyword needs a value of the right kind"
+              },
+              "fullDescription": {
+                "text": "Every keyword needs a value of the right kind. Source checked 2026-12-22: \"The parameters the functions accepts, described as a JSON Schema object.\""
+              },
+              "helpUri": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "id": "openai-strict/invalid-schema",
+              "shortDescription": {
+                "text": "Every keyword needs a value of the right kind"
+              },
+              "fullDescription": {
+                "text": "Every keyword needs a value of the right kind. Source checked 2026-12-22: \"Structured Outputs supports these JSON Schema types and keywords. [...] If you turn on Structured Outputs by supplying strict: true and call the API with an unsupported JSON Schema, you will receive an error.\""
+              },
+              "helpUri": "https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "openai-strict"
+                ]
+              }
+            },
+            {
               "id": "openai-strict/root-object",
               "shortDescription": {
                 "text": "The root schema must have type \"object\""
@@ -191,7 +229,7 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
                 "text": "A $ref should stand alone"
               },
               "fullDescription": {
-                "text": "A $ref should stand alone. Source checked 2026-12-22: \"If you get schema_ref_siblings, use the local $ref on its own or replace it with the full schema.\""
+                "text": "A $ref should stand alone. Source checked 2026-12-22: \"If you get schema_ref_siblings, use the local $ref on its own or replace it with the full schema. The check skips this warning under anyOf.\""
               },
               "helpUri": "https://github.com/openai/openai-node/blob/main/examples/client/job-inputs.md#check-strict-schemas",
               "defaultConfiguration": {
@@ -283,6 +321,27 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
               }
             },
             {
+              "id": "anthropic/invalid-schema",
+              "shortDescription": {
+                "text": "Every keyword needs a value of the right kind"
+              },
+              "fullDescription": {
+                "text": "Every keyword needs a value of the right kind. Source checked 2026-12-22: \"A JSON Schema object defining the expected parameters for the tool.\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "anthropic",
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
               "id": "anthropic/root-object",
               "shortDescription": {
                 "text": "The root schema must have type \"object\""
@@ -320,6 +379,45 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
                 "targets": [
                   "anthropic-strict",
                   "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/empty-object",
+              "shortDescription": {
+                "text": "An object that lists no properties can only be {}"
+              },
+              "fullDescription": {
+                "text": "An object that lists no properties can only be {}. Source checked 2026-12-22: \"The API accepts an object with empty or missing properties, but Claude can only return {} for it. [...] If you don't know the keys in advance, use an array instead. Give each item a key and a value, as in this schema\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "ignored",
+                "targets": [
+                  "anthropic-strict",
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/property-order",
+              "shortDescription": {
+                "text": "Optional properties belong after the required ones"
+              },
+              "fullDescription": {
+                "text": "Optional properties belong after the required ones. Source checked 2026-12-22: \"It can skip an optional property, and it can't go back to that property after it writes a later one. [...] If Claude starts with name, the output can't include notes, even when your input has a value for it. [...] If you keep optional properties, list them after the required ones.\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "anthropic-strict"
                 ]
               }
             },
@@ -715,6 +813,44 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
               }
             },
             {
+              "id": "gemini/invalid-schema",
+              "shortDescription": {
+                "text": "Every keyword needs a value of the right kind"
+              },
+              "fullDescription": {
+                "text": "Every keyword needs a value of the right kind. Source checked 2026-12-22: \"STRING: String type. [...] NUMBER: Number type. [...] INTEGER: Integer type. [...] BOOLEAN: Boolean type. [...] ARRAY: Array type. [...] OBJECT: Object type. [...] NULL: Null type. [...] maxItems: string\""
+              },
+              "helpUri": "https://aistudio.google.com/api-reference/generate-content",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "gemini"
+                ]
+              }
+            },
+            {
+              "id": "gemini/invalid-json-schema",
+              "shortDescription": {
+                "text": "Every keyword needs a value of the right kind"
+              },
+              "fullDescription": {
+                "text": "Every keyword needs a value of the right kind. Source checked 2026-12-22: \"The following values of type are supported: [...] string [...] number [...] integer [...] boolean [...] object [...] array [...] null\""
+              },
+              "helpUri": "https://aistudio.google.com/docs/structured-output#json-schema-support",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "gemini-json"
+                ]
+              }
+            },
+            {
               "id": "gemini/root-object",
               "shortDescription": {
                 "text": "The root schema must have type \"object\""
@@ -946,6 +1082,44 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
               }
             },
             {
+              "id": "mcp/invalid-schema",
+              "shortDescription": {
+                "text": "Every keyword needs a value of the right kind"
+              },
+              "fullDescription": {
+                "text": "Every keyword needs a value of the right kind. Source checked 2026-12-22: \"Schemas MUST be valid according to their declared or default dialect\""
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic/index",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "effect": "rejected",
+                "targets": [
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "mcp/composition-types",
+              "shortDescription": {
+                "text": "Keep properties at the root and out of union branches"
+              },
+              "fullDescription": {
+                "text": "Keep properties at the root and out of union branches. Source checked 2026-12-22: \"When using composition keywords, declare properties at the schema root and keep the branches to presence assertions such as required.\""
+              },
+              "helpUri": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "effect": "advice",
+                "targets": [
+                  "mcp"
+                ]
+              }
+            },
+            {
               "id": "mcp/no-parameters",
               "shortDescription": {
                 "text": "Say explicitly that a tool takes no parameters"
@@ -986,17 +1160,17 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
             {
               "id": "mcp/remote-ref",
               "shortDescription": {
-                "text": "Clients must not fetch a remote $ref"
+                "text": "Clients must not fetch a remote $ref, and should refuse the schema"
               },
               "fullDescription": {
-                "text": "Clients must not fetch a remote $ref. Source checked 2026-12-22: \"Implementations MUST NOT automatically dereference $ref values that resolve to a network URI.\""
+                "text": "Clients must not fetch a remote $ref, and should refuse the schema. Source checked 2026-12-22: \"Implementations MUST NOT automatically dereference $ref values that resolve to a network URI. [...] Schemas that fail to validate due to an unresolved external $ref SHOULD be rejected rather than silently treated as permissive.\""
               },
               "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic/index",
               "defaultConfiguration": {
                 "level": "warning"
               },
               "properties": {
-                "effect": "ignored",
+                "effect": "advice",
                 "targets": [
                   "mcp"
                 ]
@@ -1172,7 +1346,7 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
       "results": [
         {
           "ruleId": "anthropic-strict/recursive",
-          "ruleIndex": 22,
+          "ruleIndex": 27,
           "level": "error",
           "message": {
             "text": "save_outline: This $ref is recursive. Use a flat array in which each item names its parent."
@@ -1204,7 +1378,7 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
         },
         {
           "ruleId": "anthropic-strict/recursive",
-          "ruleIndex": 22,
+          "ruleIndex": 27,
           "level": "error",
           "message": {
             "text": "save_outline: This $ref is recursive. Use a flat array in which each item names its parent."

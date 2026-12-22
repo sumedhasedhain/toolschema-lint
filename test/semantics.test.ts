@@ -367,6 +367,17 @@ describe('closing objects never makes a schema impossible to satisfy', () => {
       both,
       true,
     ],
+    [
+      'an optional property that a union beside it defines differently',
+      {
+        type: 'object',
+        properties: { a: { type: 'integer' }, b: { type: 'integer' } },
+        required: ['b'],
+        anyOf: [{ properties: { a: str, b: {} }, required: ['b'] }],
+      },
+      { b: 1 },
+      false,
+    ],
     ['a plain union', { anyOf: [part('a'), part('b', 'integer')] }, { a: 'x' }, true],
   ];
   for (const target of ['openai-strict', 'anthropic-strict', 'anthropic-strict-later'] as const)
@@ -547,6 +558,48 @@ describe('random schemas', () => {
       }
       // The other targets have next to nothing to rewrite.
       if (target.includes('-') || target === 'gemini') expect(rewritten).toBeGreaterThan(50);
+    },
+    60_000,
+  );
+
+  it.each(['openai-strict', 'anthropic-strict'] as const)(
+    'composed objects for %s can still be filled after all rewrites',
+    (target) => {
+      const r = random(8);
+      const pick = <T>(list: T[]): T => list[Math.floor(r() * list.length)] as T;
+      const object = (): JsonObject => {
+        const keys = pick([['a'], ['b'], ['a', 'b'], ['c'], []]);
+        return {
+          type: 'object',
+          properties: Object.fromEntries(
+            keys.map((k) => [k, { type: pick(['string', 'integer']) }]),
+          ),
+          required: keys.filter(() => r() < 0.5),
+          ...(r() < 0.15 ? { additionalProperties: false } : {}),
+        };
+      };
+      const compose = (depth: number): JsonObject => {
+        if (!depth || r() < 0.3)
+          return r() < 0.15 ? { $ref: pick(['#/$defs/x', '#/$defs/y']) } : object();
+        return {
+          [pick(['allOf', 'allOf', 'anyOf', 'oneOf'])]: [compose(depth - 1), compose(depth - 1)],
+          ...(r() < 0.4 ? object() : {}),
+          ...(r() < 0.1 ? { if: { required: ['a'] }, then: object() } : {}),
+        };
+      };
+      const some: (Json | undefined)[] = [undefined, null, 'x', 1];
+      const values = some
+        .flatMap((a) => some.flatMap((b) => some.map((c) => ({ a, b, c }))))
+        .map((v) => ({ p: JSON.parse(JSON.stringify(v)) as Json }));
+      let compared = 0;
+      for (let i = 0; i < 1500; i++) {
+        const defs = { x: object(), y: { anyOf: [object(), object()] } };
+        const run = rewrite(compose(2), target, true, defs);
+        if (!values.some(accepts(run.before))) continue;
+        compared++;
+        expect(values.some(accepts(run.after)), JSON.stringify(run.before)).toBe(true);
+      }
+      expect(compared).toBeGreaterThan(500);
     },
     60_000,
   );

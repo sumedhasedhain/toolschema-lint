@@ -146,6 +146,7 @@ examples/bookings.json:57:7 error openai/tool-name
 
 Sources
   openai/tool-name: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create (checked 2026-12-22)
+    "Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 64."
 
 1 error, 0 warnings, 0 info
 

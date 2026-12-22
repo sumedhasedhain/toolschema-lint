@@ -108,7 +108,7 @@ function whyNot(r: Rewrite, node: string, c: Context | null): string | null {
   if (!c) return null;
   if (c.lost && (r.follows || r.moves.length)) return c.lost;
   if (r.moves.some((m) => c.around.has(node + m)))
-    return 'a $ref points into the part that would move.';
+    return 'a $ref still points into the part that would move.';
   return r.kind === 'safe' ? c.unreadable : null;
 }
 
