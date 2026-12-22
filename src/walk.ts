@@ -110,8 +110,8 @@ export function resolve(root: JsonObject, ref: string): Resolved {
     : { kind: 'missing' };
 }
 
-/** Pointers (relative to the schema root) of $ref targets that can reach themselves. */
-export function recursiveTargets(root: JsonObject, nodes: Node[], rootPointer: string) {
+/** Pointers, relative to the schema root, that a $ref points to, and those that can reach themselves. */
+export function refTargets(root: JsonObject, nodes: Node[], rootPointer: string) {
   const refs: { from: string; to: string }[] = [];
   for (const n of nodes) {
     const ref = own(n.schema, '$ref');
@@ -141,5 +141,5 @@ export function recursiveTargets(root: JsonObject, nodes: Node[], rootPointer: s
       }
     if (seen.has(t)) cyclic.add(t);
   }
-  return cyclic;
+  return { targets, cyclic };
 }

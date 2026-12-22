@@ -147,6 +147,67 @@ describe('look-alikes are not called safe', () => {
   });
 });
 
+describe('references into a part that a rewrite would move', () => {
+  const str: JsonObject = { type: 'string' };
+  const two = (a: JsonObject, ref: string): JsonObject => ({
+    type: 'object',
+    properties: { a, b: { $ref: ref } },
+    required: ['b'],
+    additionalProperties: false,
+  });
+  const cases: [string, Target, JsonObject][] = [
+    [
+      'oneOf',
+      'anthropic-strict',
+      two({ oneOf: [str, { type: 'integer' }] }, '#/properties/a/oneOf/0'),
+    ],
+    ['allOf', 'openai-strict', two({ allOf: [str] }, '#/properties/a/allOf/0')],
+    [
+      'anyOf that gains a type',
+      'gemini-json',
+      two({ type: 'string', anyOf: [{ enum: ['x', 1] }] }, '#/properties/a/anyOf/0'),
+    ],
+    ['nested $defs', 'gemini', two({ type: 'array', $defs: { n: str } }, '#/properties/a/$defs/n')],
+    [
+      'removed not',
+      'anthropic-strict',
+      two({ type: 'integer', not: { type: 'string' } }, '#/properties/a/not'),
+    ],
+    [
+      'property that gets wrapped',
+      'openai-strict',
+      two({ $defs: { n: str }, anyOf: [str], minLength: 1 }, '#/properties/a/$defs/n'),
+    ],
+    [
+      'nullable that gets wrapped',
+      'anthropic-strict-later',
+      two(
+        { type: 'string', nullable: true, enum: ['x'], $defs: { n: str } },
+        '#/properties/a/$defs/n',
+      ),
+    ],
+  ];
+  it.each(cases)('%s (%s)', (_name, target, schema) => {
+    for (const allowChanges of [false, true]) {
+      const { doc } = fix([tool(schema)], target, { allowChanges });
+      // Ajv throws if a reference points to nothing.
+      const [before, after] = [accepts(schema), accepts(schemaOf(doc))];
+      // With --allow-changes, `a` may have become required and nullable.
+      const sent = after({ a: null, b: 0 }) || after({ a: null, b: 'x' }) ? { a: null } : {};
+      for (const v of VALUES) expect(after({ ...sent, b: v })).toBe(before({ b: v }));
+    }
+  });
+});
+
+describe('nullable', () => {
+  it('uses the form the provider documents when an enum would still refuse null', () => {
+    const schema: JsonObject = { type: 'string', nullable: true, enum: ['a'] };
+    expect(rewrite(schema, 'anthropic-strict-later').held).toBe(1);
+    const r = rewrite(schema, 'anthropic-strict-later', true);
+    expect(r.after).toEqual(obj({ anyOf: [{ type: 'string', enum: ['a'] }, { type: 'null' }] }));
+  });
+});
+
 describe('random schemas', () => {
   // mulberry32: small, seeded, good enough to pick schema shapes.
   const random = (seed: number) => () => {
@@ -177,6 +238,7 @@ describe('random schemas', () => {
       () => ({ type: 'string', nullable: true }),
       () => ({ $ref: pick(['#/$defs/s', '#/$defs/o']) }),
       () => ({ $ref: '#/$defs/s', description: 'A ref.' }),
+      () => ({ $ref: pick(['#/$defs/m/oneOf/0', '#/$defs/m/oneOf/1/allOf/0']) }),
     ];
     const nested: (() => JsonObject)[] = [
       () => ({ oneOf: [sub(), sub()] }),
@@ -198,6 +260,7 @@ describe('random schemas', () => {
   const defs: JsonObject = {
     s: { type: 'string', maxLength: 1 },
     o: { type: 'object', properties: { a: { $ref: '#/$defs/s' } }, required: ['a'] },
+    m: { oneOf: [{ type: 'string' }, { allOf: [{ type: 'integer' }] }] },
   };
 
   it.each(ALL_TARGETS)('safe rewrites for %s never change a verdict', (target) => {

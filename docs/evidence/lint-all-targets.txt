@@ -26,7 +26,7 @@ examples/bookings.json:17:13 warning gemini/unlisted-keyword [fix changes meanin
 examples/bookings.json:32:13 warning quality/unexplained-enum
   search_flights: Nothing explains the values of "cabin". Say in the description what each one means.
 examples/bookings.json:39:7 error openai/tool-name
-  pay.booking: Tool name "pay.booking" is not 1 to 64 letters, digits, underscores or dashes. (openai, openai-strict)
+  pay.booking: Tool name "pay.booking" is not 1 to 64 letters, digits, underscores or dashes, the form the Chat Completions reference requires. (openai, openai-strict)
 examples/bookings.json:39:7 error anthropic/tool-name
   pay.booking: Tool name "pay.booking" is not 1 to 128 letters, digits, underscores or dashes. (anthropic, anthropic-strict, anthropic-strict-later)
 examples/bookings.json:49:13 error anthropic-strict/unsupported-keyword [fix]

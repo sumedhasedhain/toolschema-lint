@@ -581,6 +581,44 @@ $ toolschema-lint examples/outline.json --target anthropic-strict --format sarif
               }
             },
             {
+              "id": "anthropic-strict/ignored-constraint",
+              "shortDescription": {
+                "text": "Pydantic-style constraints are accepted but not enforced"
+              },
+              "fullDescription": {
+                "text": "Pydantic-style constraints are accepted but not enforced. Source checked 2026-12-22: \"The following keywords return a 400 error only on an object or next to anyOf or $ref. Elsewhere, the API accepts them but doesn't enforce them: [...] ge, gt, le, and lt [...] multiple_of, max_digits, and decimal_places\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/later-models",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "ignored",
+                "targets": [
+                  "anthropic-strict-later"
+                ]
+              }
+            },
+            {
+              "id": "anthropic-strict/unlisted-custom-keyword",
+              "shortDescription": {
+                "text": "Keyword outside JSON Schema is not on the strict mode list"
+              },
+              "fullDescription": {
+                "text": "Keyword outside JSON Schema is not on the strict mode list. Source checked 2026-12-22: \"You can use these features in a schema: [...]\""
+              },
+              "helpUri": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "effect": "undocumented",
+                "targets": [
+                  "anthropic-strict"
+                ]
+              }
+            },
+            {
               "id": "anthropic-strict/unlisted-keyword",
               "shortDescription": {
                 "text": "Keyword is on neither the supported nor the unsupported list"

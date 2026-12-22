@@ -142,7 +142,7 @@ examples/bookings.json: 2 tools, MCP tool list, about 396 tokens (estimate, 4 ch
   pay.booking     rejected
 
 examples/bookings.json:57:7 error openai/tool-name
-  pay.booking: Tool name "pay.booking" is not 1 to 64 letters, digits, underscores or dashes. (openai-strict)
+  pay.booking: Tool name "pay.booking" is not 1 to 64 letters, digits, underscores or dashes, the form the Chat Completions reference requires. (openai-strict)
 
 Sources
   openai/tool-name: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create (checked 2026-12-22)

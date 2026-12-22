@@ -145,6 +145,14 @@ export const FIXTURES: Record<string, { bad: Json; good: Json }> = {
     bad: p({ type: 'string', nullable: true }),
     good: p({ type: 'string', example: 'x' }),
   },
+  'anthropic-strict/ignored-constraint': {
+    bad: p({ type: 'integer', ge: 1 }),
+    good: p({ type: 'integer', minimum: 1 }),
+  },
+  'anthropic-strict/unlisted-custom-keyword': {
+    bad: p({ type: 'string', nullable: true }),
+    good: p({ type: ['string', 'null'] }),
+  },
   'anthropic-strict/unlisted-keyword': {
     bad: p({ type: 'object', patternProperties: { '^x': str }, additionalProperties: false }),
     good: p({ type: 'string', default: 'x' }),

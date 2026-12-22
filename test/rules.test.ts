@@ -201,6 +201,11 @@ describe('details', () => {
     expect(why(obj({ anyOf: [obj(h('X'))] }))[0]).toMatch(/not reachable/);
   });
 
+  it('refuses a root anyOf for OpenAI strict even beside type: object', () => {
+    const f = only(obj({ type: 'string' }, { anyOf: [] }), 'openai-strict', 'openai-strict/root');
+    expect(f.map((x) => x.pointer)).toEqual(['/0/input_schema/anyOf']);
+  });
+
   it('reads regex features as text', () => {
     expect(regexFeatures('(?<n>a)\\k<n>')).toEqual(['a backreference']);
     expect(regexFeatures('(?<=a)b')).toEqual(['lookaround']);

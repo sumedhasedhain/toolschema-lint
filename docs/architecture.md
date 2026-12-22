@@ -29,7 +29,8 @@ during a walk.
 
 **A rewrite belongs to a finding.** `fix` lints a copy, applies the available rewrites that do not
 touch the same branch, and lints again until none is left. That is how inlining the last `$ref` makes
-`$defs` removable. It costs one lint per pass, which is fine for files of this size.
+`$defs` removable. Each rewrite also names the parts it moves; if a `$ref` points into one of
+them, the rewrite is withheld and the finding stays. It costs one lint per pass, which is fine for files of this size.
 
 **"Safe" is defined and tested.** A safe rewrite accepts and rejects the same JSON values.
 `test/semantics.test.ts` compares both versions with Ajv. `nullable` is read the OpenAPI way, as Ajv

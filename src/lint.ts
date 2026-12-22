@@ -1,6 +1,7 @@
 import {
   ALL_TARGETS,
   type Finding,
+  type Rewrite,
   type Severity,
   type Target,
   type Tool,
@@ -11,7 +12,7 @@ import {
 import type { Parsed } from './input.ts';
 import { type Context, RULES, type Rule } from './rules.ts';
 import { Room } from './rewrites.ts';
-import { recursiveTargets, walk } from './walk.ts';
+import { refTargets, walk } from './walk.ts';
 
 export interface LintOptions {
   targets?: Target[];
@@ -27,15 +28,21 @@ function context(tool: Tool): Context | null {
     const ref = own(n.schema, '$ref');
     if (typeof ref === 'string') refs.add(ref);
   }
+  const { targets, cyclic } = refTargets(tool.schema, nodes, tool.schemaPointer);
   return {
     tool,
+    targets: targets.map((t) => tool.schemaPointer + t),
     root: tool.schema,
     nodes,
     refs,
     room: new Room(tool.schema),
-    recursive: recursiveTargets(tool.schema, nodes, tool.schemaPointer),
+    recursive: cyclic,
   };
 }
+
+/** True if a $ref points at or into something this rewrite would move. */
+const pinned = (r: Rewrite, node: string, c: Context | null) =>
+  !!c && r.moves.some((m) => c.targets.some((t) => t === node + m || t.startsWith(`${node}${m}/`)));
 
 const RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 
@@ -46,8 +53,9 @@ export function lint(parsed: Parsed, options: LintOptions = {}): Finding[] {
   const out: Finding[] = [];
   const run = (rule: Rule, applies: Target[]) => {
     const report =
-      (tool: Tool | null, node?: string) =>
-      (f: { pointer: string; message: string; rewrite?: Finding['rewrite'] | undefined }) =>
+      (tool: Tool | null, c: Context | null = null, node?: string) =>
+      (f: { pointer: string; message: string; rewrite?: Finding['rewrite'] | undefined }) => {
+        const rewrite = f.rewrite && !pinned(f.rewrite, node ?? '', c) ? f.rewrite : null;
         out.push({
           rule: rule.id,
           severity: rule.severity,
@@ -58,12 +66,13 @@ export function lint(parsed: Parsed, options: LintOptions = {}): Finding[] {
           pointer: f.pointer,
           message: f.message,
           source: rule.source,
-          ...(f.rewrite ? { rewrite: { ...f.rewrite, at: node ?? '' } } : {}),
+          ...(rewrite ? { rewrite: { ...rewrite, at: node ?? '' } } : {}),
         });
+      };
     parsed.tools.forEach((t, i) => {
       const c = contexts[i] ?? null;
-      rule.tool?.(t, c, report(t, t.schemaPointer));
-      if (c && rule.node) for (const n of c.nodes) rule.node(n, c, report(t, n.pointer));
+      rule.tool?.(t, c, report(t, c, t.schemaPointer));
+      if (c && rule.node) for (const n of c.nodes) rule.node(n, c, report(t, c, n.pointer));
     });
     rule.list?.(
       parsed.tools,

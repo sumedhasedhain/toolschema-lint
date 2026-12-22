@@ -40,6 +40,11 @@ export interface Rewrite {
   note: string;
   /** Mutates the schema node in place. Returns false if it could not be applied. */
   apply: () => boolean;
+  /**
+   * Pointers, relative to that schema, of parts that move, disappear or gain a constraint. lint()
+   * withholds the rewrite if a $ref elsewhere points at or into one of them.
+   */
+  moves: string[];
   /** Pointer of the schema that `apply` mutates. Filled in by lint(). */
   at?: string;
 }

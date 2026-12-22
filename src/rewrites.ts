@@ -12,6 +12,7 @@ import {
   isObject,
   measure,
   own,
+  ptr,
   put,
 } from './model.ts';
 import { resolve, typesOf, walk } from './walk.ts';
@@ -47,14 +48,16 @@ const describe = (s: JsonObject, text: string) => {
   const before = typeof d === 'string' ? d.trimEnd() : '';
   s.description = before ? `${before}${/[.!?:;]$/.test(before) ? '' : '.'} ${text}` : text;
 };
-const safe = (note: string, apply: () => boolean | void): Rewrite => ({
+const safe = (note: string, apply: () => boolean | void, moves: string[] = []): Rewrite => ({
   kind: 'safe',
   note,
+  moves,
   apply: () => apply() !== false,
 });
-const changes = (note: string, apply: () => boolean | void): Rewrite => ({
+const changes = (note: string, apply: () => boolean | void, moves: string[] = []): Rewrite => ({
   kind: 'changes',
   note,
+  moves,
   apply: () => apply() !== false,
 });
 
@@ -83,6 +86,7 @@ export function demote(s: JsonObject, key: string): Rewrite {
       delete s[key];
       describe(s, `Constraint: ${key} ${show(value)}.`);
     },
+    [ptr('', key)],
   );
 }
 
@@ -168,10 +172,13 @@ export function inlineRef(
   });
 }
 
-/** Removes $defs once nothing points into it. */
+/** Removes $defs; `moves` holds this back until nothing points into it. */
 export function dropDefs(s: JsonObject, key: string, refs: Set<string>): Rewrite | undefined {
-  if ([...refs].some((r) => r.startsWith(`#/${key}`) || !r.startsWith('#/'))) return undefined;
-  return safe(`Removed ${key}; nothing refers to it any more.`, () => void delete s[key]);
+  // A plain-name reference (#name) finds an $anchor, which could be in here.
+  if ([...refs].some((r) => /^#[^/]/.test(r))) return undefined;
+  return safe(`Removed ${key}; nothing refers to it any more.`, () => void delete s[key], [
+    ptr('', key),
+  ]);
 }
 
 const MERGE_BLOCKERS = [
@@ -229,7 +236,7 @@ export function mergeAllOf(s: JsonObject): Rewrite | undefined {
         }
       } else return undefined;
     }
-  return safe('Merged allOf into the schema that holds it.', () => replaceAll(s, out));
+  return safe('Merged allOf into the schema that holds it.', () => replaceAll(s, out), ['/allOf']);
 }
 
 const literals = (s: Json | undefined): string[] | null =>
@@ -275,10 +282,13 @@ export function oneOfToAnyOf(s: JsonObject): Rewrite | undefined {
     replaceAll(s, next);
   };
   return apart
-    ? safe('Replaced oneOf with anyOf; the branches cannot overlap, so nothing changes.', apply)
+    ? safe('Replaced oneOf with anyOf; the branches cannot overlap, so nothing changes.', apply, [
+        '/oneOf',
+      ])
     : changes(
         'Replaced oneOf with anyOf. A value that matches several branches used to be rejected and is now accepted.',
         apply,
+        ['/oneOf'],
       );
 }
 
@@ -299,10 +309,14 @@ export function pushTypeIntoUnion(s: JsonObject, key: 'anyOf' | 'oneOf'): Rewrit
     )
   )
     return undefined;
-  return safe(`Moved type into each ${key} branch.`, () => {
-    s[key] = list.map((b) => ({ type: clone(type), ...b }));
-    delete s.type;
-  });
+  return safe(
+    `Moved type into each ${key} branch.`,
+    () => {
+      s[key] = list.map((b) => ({ type: clone(type), ...b }));
+      delete s.type;
+    },
+    [`/${key}`],
+  );
 }
 
 /** Turns a type array into nullable or anyOf, the forms the Gemini Schema object has. */
@@ -341,11 +355,24 @@ export function splitTypeArray(s: JsonObject): Rewrite | undefined {
   });
 }
 
-/** nullable: true, read the OpenAPI way, is the type array form. */
+/** nullable: true as JSON Schema writes it. */
 export function nullableToType(s: JsonObject): Rewrite | undefined {
-  const types = typesOf(s);
   if (s.nullable !== true)
     return safe('Removed nullable: false, which is the default.', () => void delete s.nullable);
+  const types = typesOf(s);
+  const picky =
+    ['const', 'allOf', 'anyOf', 'oneOf', '$ref'].some((k) => Object.hasOwn(s, k)) ||
+    (Array.isArray(s.enum) && !s.enum.includes(null));
+  if (picky)
+    // "null" in the type would not help here: the other keyword still refuses null.
+    return changes(
+      'Replaced nullable: true with an anyOf that has a null branch. Null is now accepted; before, strict readers of the enum or other keywords beside nullable refused it.',
+      () => {
+        delete s.nullable;
+        replaceAll(s, wrapNullable(s));
+      },
+      inside(s, ''),
+    );
   if (!types.length) return undefined;
   return safe('Replaced nullable: true with "null" in the type.', () => {
     delete s.nullable;
@@ -393,29 +420,44 @@ export function typeFromLiterals(s: JsonObject): Rewrite | undefined {
 
 const nullSchema = (): JsonObject => ({ type: 'null' });
 
+/** Pointers of everything directly below a schema, for `moves`. */
+const inside = (p: Json | undefined, at: string) =>
+  isObject(p) ? Object.keys(p).map((k) => ptr(at, k)) : [];
+
+function wrapNullable({ description, ...rest }: JsonObject): JsonObject {
+  return { ...(description === undefined ? {} : { description }), anyOf: [rest, nullSchema()] };
+}
+
+type NullForm = 'already' | 'type' | 'branch' | 'wrap';
+function nullForm(p: JsonObject): NullForm {
+  const types = typesOf(p);
+  if (types.includes('null') || Object.hasOwn(p, 'nullable')) return 'already';
+  const composed = ['anyOf', 'oneOf', 'allOf', 'not', 'if', 'const', '$ref'];
+  if (types.length && !composed.some((k) => Object.hasOwn(p, k))) return 'type';
+  return Array.isArray(own(p, 'anyOf')) &&
+    Object.keys(p).every((k) => k === 'anyOf' || !isAssertion(k))
+    ? 'branch'
+    : 'wrap';
+}
+
 function allowNull(p: Json): Json {
   if (!isObject(p)) return { anyOf: [p, nullSchema()] };
-  const types = typesOf(p);
-  if (types.includes('null') || Object.hasOwn(p, 'nullable')) return p;
-  const simple = Object.keys(p).every(
-    (k) => !['anyOf', 'oneOf', 'allOf', 'not', 'if', 'const', '$ref'].includes(k),
-  );
-  if (types.length && simple) {
-    p.type = [...types, 'null'];
-    if (Array.isArray(p.enum) && !p.enum.includes(null)) p.enum = [...p.enum, null];
-    return p;
+  switch (nullForm(p)) {
+    case 'already':
+      return p;
+    case 'type':
+      p.type = [...typesOf(p), 'null'];
+      if (Array.isArray(p.enum) && !p.enum.includes(null)) p.enum = [...p.enum, null];
+      return p;
+    case 'branch': {
+      const branches = p.anyOf as Json[];
+      if (!branches.some((b) => isObject(b) && typesOf(b).includes('null')))
+        p.anyOf = [...branches, nullSchema()];
+      return p;
+    }
+    case 'wrap':
+      return wrapNullable(p);
   }
-  const branches = own(p, 'anyOf');
-  if (Array.isArray(branches) && Object.keys(p).every((k) => k === 'anyOf' || !isAssertion(k))) {
-    if (!branches.some((b) => isObject(b) && typesOf(b).includes('null')))
-      p.anyOf = [...branches, nullSchema()];
-    return p;
-  }
-  const { description, ...rest } = p;
-  return {
-    ...(description === undefined ? {} : { description }),
-    anyOf: [rest, nullSchema()],
-  };
 }
 
 /** OpenAI's documented way to say "optional" in strict mode: required, and may be null. */
@@ -427,6 +469,10 @@ export function requireAll(s: JsonObject, missing: string[]): Rewrite {
       for (const name of missing) put(props, name, allowNull(props[name] as Json));
       s.required = [...(Array.isArray(s.required) ? s.required : []), ...missing];
     },
+    missing.flatMap((name) => {
+      const p = own(s.properties as JsonObject, name);
+      return isObject(p) && nullForm(p) === 'wrap' ? inside(p, ptr('/properties', name)) : [];
+    }),
   );
 }
 

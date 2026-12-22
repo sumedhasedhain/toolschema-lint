@@ -298,6 +298,26 @@ Keywords outside JSON Schema return a 400 error on later models.
 - Quote: `On later models, most keywords that aren't part of JSON Schema also return a 400 error that names the keyword: [...] OpenAPI's nullable and a custom x-order.`
 - Note: The page says "most", so an unusual keyword may still pass. example, ge, gt, le, lt, multiple_of, max_digits and decimal_places are reported only where the page says they fail: on an object, or next to anyOf or $ref.
 
+## anthropic-strict/ignored-constraint
+
+Pydantic-style constraints are accepted but not enforced.
+
+- warning, ignored
+- Targets: `anthropic-strict-later`
+- Source, checked 2026-12-22: <https://platform.claude.com/docs/en/build-with-claude/structured-outputs/later-models>
+- Quote: `The following keywords return a 400 error only on an object or next to anyOf or $ref. Elsewhere, the API accepts them but doesn't enforce them: [...] ge, gt, le, and lt [...] multiple_of, max_digits, and decimal_places`
+- Note: example is on the same list, but it is not a constraint, so it is not reported here.
+
+## anthropic-strict/unlisted-custom-keyword
+
+Keyword outside JSON Schema is not on the strict mode list.
+
+- warning, undocumented
+- Targets: `anthropic-strict`
+- Source, checked 2026-12-22: <https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules>
+- Quote: `You can use these features in a schema: [...]`
+- Note: Models later than Claude 5.5 refuse these; see non-standard-keyword.
+
 ## anthropic-strict/unlisted-keyword
 
 Keyword is on neither the supported nor the unsupported list.
@@ -306,7 +326,7 @@ Keyword is on neither the supported nor the unsupported list.
 - Targets: `anthropic-strict`, `anthropic-strict-later`
 - Source, checked 2026-12-22: <https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules>
 - Quote: `You can use these features in a schema: [...]`
-- Note: title, description, $schema and $comment are let through. Keywords outside JSON Schema are left to non-standard-keyword.
+- Note: title, description, $schema and $comment are let through. Keywords outside JSON Schema have their own rules.
 
 ## anthropic-strict/request-limits
 

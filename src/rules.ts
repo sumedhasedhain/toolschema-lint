@@ -29,6 +29,8 @@ export interface Context {
   root: JsonObject;
   nodes: Node[];
   recursive: Set<string>;
+  /** Pointers into the document that some $ref in this schema points to. */
+  targets: string[];
   refs: Set<string>;
   room: fix.Room;
 }
@@ -132,7 +134,7 @@ function name(
       if (!pattern.test(t.name))
         report({
           pointer: ptr(t.pointer, 'name'),
-          message: `Tool name ${q(t.name)} is not ${says}.`,
+          message: `Tool name ${q(t.name)} is not ${says}${id === 'openai/tool-name' ? ', the form the Chat Completions reference requires' : ''}.`,
         });
     },
   };
@@ -162,6 +164,11 @@ function rootObject(id: string, targets: Target[], source: Source): Rule {
             ? `The root type is ${q(own(c.root, 'type'))}, not "object".`
             : 'The root schema has no type. It must say "type": "object".',
           rewrite: fix.setRootType(c.root),
+        });
+      else if (id === 'openai-strict/root-object' && has(c.root, 'anyOf'))
+        report({
+          pointer: ptr(t.schemaPointer, 'anyOf'),
+          message: 'The root has an anyOf, which strict mode refuses. Move it into a property.',
         });
     },
   };
@@ -792,6 +799,31 @@ const anthropic: Rule[] = [
           });
     },
   },
+  {
+    id: 'anthropic-strict/ignored-constraint',
+    title: 'Pydantic-style constraints are accepted but not enforced',
+    targets: ['anthropic-strict-later'],
+    effect: 'ignored',
+    severity: 'warning',
+    source: cite(
+      'anthropicLater',
+      "The following keywords return a 400 error only on an object or next to anyOf or $ref. Elsewhere, the API accepts them but doesn't enforce them: [...] ge, gt, le, and lt [...] multiple_of, max_digits, and decimal_places",
+    ),
+    note: 'example is on the same list, but it is not a constraint, so it is not reported here.',
+    node: (n, _c, report) => {
+      const s = n.schema;
+      if (!isObjectSchema(s) && !has(s, 'anyOf') && !has(s, '$ref'))
+        ignored(n, set('ge gt le lt multiple_of max_digits decimal_places'), report);
+    },
+  },
+  unlisted(
+    'anthropic-strict/unlisted-custom-keyword',
+    ['anthropic-strict'],
+    'Keyword outside JSON Schema is not on the strict mode list',
+    STANDARD,
+    cite('anthropicRules', 'You can use these features in a schema: [...]'),
+    'Models later than Claude 5.5 refuse these; see non-standard-keyword.',
+  ),
   unlisted(
     'anthropic-strict/unlisted-keyword',
     CLAUDE_STRICT,
@@ -802,7 +834,7 @@ const anthropic: Rule[] = [
         [...CLAUDE_NUMBER, ...CLAUDE_ARRAY].join(' '),
     ),
     cite('anthropicRules', 'You can use these features in a schema: [...]'),
-    'title, description, $schema and $comment are let through. Keywords outside JSON Schema are left to non-standard-keyword.',
+    'title, description, $schema and $comment are let through. Keywords outside JSON Schema have their own rules.',
     (k) => STANDARD.has(k),
   ),
   {
