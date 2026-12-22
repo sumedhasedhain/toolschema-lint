@@ -119,7 +119,48 @@ describe('output', () => {
   });
 });
 
+describe('quotes', () => {
+  it('text output and --rules carry the words the rule rests on', () => {
+    const quote = 'Numerical constraints (such as minimum, maximum, multipleOf)';
+    expect(run([bad, '--target', 'anthropic-strict']).stdout).toContain(quote);
+    expect(run(['--rules', '--target', 'anthropic-strict']).stdout).toContain(quote);
+  });
+});
+
 describe('--fix', () => {
+  it('refuses a file with a number it could not write back, and leaves it alone', () => {
+    const text = JSON.stringify([tool(obj({ const: 'x' }, { maxProperties: 7 }))]);
+    const args = ['--fix', '--write', '--target', 'gemini', '--fail-on', 'never'];
+    for (const n of ['9223372036854775807', '1e400', '0.12345678901234567890']) {
+      const f = file('big.json', text.replace('"maxProperties":7', `"maximum":${n}`));
+      const before = readFileSync(join(dir, f), 'utf8');
+      const r = run([f, ...args]);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(n);
+      expect(r.stderr).toMatch(/big\.json: line 1/);
+      expect(readFileSync(join(dir, f), 'utf8')).toBe(before);
+    }
+    for (const n of ['1.0', '1e2', '-0.10', '9007199254740992']) {
+      const f = file('fine.json', text.replace('"maxProperties":7', `"maximum":${n}`));
+      expect(run([f, ...args]).status).toBe(0);
+    }
+    // Digits inside a string are text, and a file without rewrites is not touched anyway.
+    const s = file('str.json', text.replace('Returns', '9223372036854775807'));
+    expect(run([s, ...args]).status).toBe(0);
+  });
+
+  it('says what it did not rewrite, and why', () => {
+    const f = file('id.json', [
+      tool(obj({ $ref: 'a.json' }, { $defs: { a: { $id: 'a.json', type: 'string' } } })),
+    ]);
+    const r = run([f, '--fix', '--target', 'gemini', '--no-quality']);
+    expect(r.stderr).toMatch(/not rewritten \/0\/input_schema\/\S+ gemini\/unknown-field: .*\$id/);
+    const j = JSON.parse(run([f, '--format', 'json', '--target', 'gemini']).stdout);
+    expect(j.files[0].findings.some((x: { withheld: string }) => /\$id/.test(x.withheld))).toBe(
+      true,
+    );
+  });
+
   it('prints the fixed file, logs to stderr, and leaves the file alone', () => {
     const before = readFileSync(join(dir, bad), 'utf8');
     const r = run([bad, '--fix', '--target', 'gemini', '--no-quality']);

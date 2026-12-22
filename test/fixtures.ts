@@ -34,12 +34,25 @@ const tools = (n: number, schema: JsonObject = obj(str)) =>
 
 const node: JsonObject = obj({ anyOf: [{ $ref: '#/$defs/node' }, { type: 'null' }] });
 
+/** `notes` is optional and `name` is required, listed in the given order. */
+const bookNotes = (order: string[]): JsonObject => ({
+  type: 'object',
+  properties: Object.fromEntries(order.map((k) => [k, str])),
+  required: ['name'],
+  additionalProperties: false,
+});
+
 export const FIXTURES: Record<string, { bad: Json; good: Json }> = {
   'openai/tool-name': { bad: named('a'.repeat(65)), good: named('a'.repeat(64)) },
   'openai/tool-count': { bad: tools(20), good: tools(19) },
   'openai/strict-omitted': {
     bad: [{ type: 'function', name: 'f', parameters: obj(str) }],
     good: [{ type: 'function', name: 'f', strict: false, parameters: obj(str) }],
+  },
+  'openai/invalid-schema': { bad: p({ type: 'strin' }), good: p(str) },
+  'openai-strict/invalid-schema': {
+    bad: p({ type: 'string', enum: 'a' }),
+    good: p({ type: 'string', enum: ['a'] }),
   },
   'openai-strict/root-object': { bad: root({ anyOf: [obj(str)] }), good: root(obj(str)) },
   'openai-strict/additional-properties': {
@@ -89,6 +102,18 @@ export const FIXTURES: Record<string, { bad: Json; good: Json }> = {
 
   'anthropic/tool-name': { bad: named('files.read'), good: named('a'.repeat(128)) },
   'anthropic/root-object': { bad: root({ properties: { p: str } }), good: root(obj(str)) },
+  'anthropic/invalid-schema': {
+    bad: p({ type: 'array', items: str, minItems: '1' }),
+    good: p({ type: 'array', items: str, minItems: 1 }),
+  },
+  'anthropic-strict/empty-object': {
+    bad: p({ type: 'object', additionalProperties: false }),
+    good: root({ type: 'object', additionalProperties: false }),
+  },
+  'anthropic-strict/property-order': {
+    bad: root(bookNotes(['notes', 'name'])),
+    good: root(bookNotes(['name', 'notes'])),
+  },
   'anthropic-strict/additional-properties': {
     bad: p({ type: 'object', additionalProperties: str }),
     good: p(obj(str)),
@@ -154,13 +179,21 @@ export const FIXTURES: Record<string, { bad: Json; good: Json }> = {
     good: p({ type: ['string', 'null'] }),
   },
   'anthropic-strict/unlisted-keyword': {
-    bad: p({ type: 'object', patternProperties: { '^x': str }, additionalProperties: false }),
+    bad: p(obj(str, { patternProperties: { '^x': str } })),
     good: p({ type: 'string', default: 'x' }),
   },
   'anthropic-strict/request-limits': { bad: tools(21), good: tools(20) },
   'anthropic-strict/request-limits-later': { bad: tools(257), good: tools(256) },
 
   'gemini/tool-name': { bad: named('get weather'), good: named('weather:get.now') },
+  'gemini/invalid-schema': {
+    bad: p({ type: 'String' }),
+    good: root({
+      type: 'OBJECT',
+      properties: { p: { type: 'ARRAY', items: { type: 'STRING' }, minItems: '1' } },
+    }),
+  },
+  'gemini/invalid-json-schema': { bad: p({ type: 'STRING' }), good: p(str) },
   'gemini/description-required': {
     bad: [{ functionDeclarations: [{ name: 'f', parameters: obj(str) }] }],
     good: [{ functionDeclarations: [{ name: 'f', description: 'Does f.' }] }],
@@ -198,6 +231,11 @@ export const FIXTURES: Record<string, { bad: Json; good: Json }> = {
   'mcp/root-object': {
     bad: [{ name: 'f', inputSchema: { type: 'string' } }],
     good: [{ name: 'f', inputSchema: { type: 'object', oneOf: [{ required: ['a'] }] } }],
+  },
+  'mcp/invalid-schema': { bad: p({ required: 'a' }), good: p({ required: ['a'] }) },
+  'mcp/composition-types': {
+    bad: root(obj(str, { oneOf: [{ properties: { p: { const: 'x' } } }] })),
+    good: root(obj(str, { oneOf: [{ required: ['p'] }] })),
   },
   'mcp/no-parameters': {
     bad: root({ type: 'object' }),

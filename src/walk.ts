@@ -14,7 +14,15 @@ export interface Node {
   levels: number;
 }
 
-export const MAPS = ['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas'];
+export const TYPES = new Set(['string', 'number', 'integer', 'boolean', 'object', 'array', 'null']);
+const MAPS = [
+  'properties',
+  'patternProperties',
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+  'dependencies',
+];
 const LISTS = ['allOf', 'anyOf', 'oneOf', 'prefixItems'];
 const SINGLES = [
   'items',
@@ -28,17 +36,27 @@ const SINGLES = [
   'unevaluatedItems',
   'unevaluatedProperties',
   'additionalItems',
+  'contentSchema',
 ];
 
-const SAME_VALUE = new Set(['allOf', 'anyOf', 'oneOf', 'not', 'if', 'then', 'else']);
+/** Keywords whose subschemas always describe the same value as the schema that holds them. */
+export const TOGETHER = new Set([
+  'allOf',
+  'not',
+  'if',
+  'then',
+  'else',
+  'dependentSchemas',
+  'dependencies',
+]);
+const SAME_VALUE = new Set([...TOGETHER, 'anyOf', 'oneOf']);
 
+/** The type names, in lower case where they differ from a real type only in case ("OBJECT"). */
 export const typesOf = (s: JsonObject): string[] => {
   const t = own(s, 'type');
-  return typeof t === 'string'
-    ? [t]
-    : Array.isArray(t)
-      ? t.filter((x) => typeof x === 'string')
-      : [];
+  return (Array.isArray(t) ? t : [t])
+    .filter((x) => typeof x === 'string')
+    .map((x) => (TYPES.has(x.toLowerCase()) ? x.toLowerCase() : x));
 };
 export const isObjectSchema = (s: JsonObject) =>
   typesOf(s).includes('object') || (!Object.hasOwn(s, 'type') && Object.hasOwn(s, 'properties'));
@@ -110,14 +128,57 @@ export function resolve(root: JsonObject, ref: string): Resolved {
     : { kind: 'missing' };
 }
 
+/** What decides whether a rewrite can be shown to be safe. */
+export interface Facts {
+  /** Every $ref in the JSON, wherever it is. */
+  refs: { from: string; ref: string }[];
+  /** Every $id, the root's included. */
+  ids: string[];
+  /** A keyword that gives part of the schema its own name or scope, if there is one. */
+  scope: string | null;
+  /** Every key used anywhere. */
+  keys: Set<string>;
+  /** items is a list somewhere. */
+  itemList: boolean;
+}
+
+/**
+ * Reads all of the JSON and not only what walk() knows to be a schema. A reference can come from,
+ * or lead through, a keyword this tool has never heard of. Taking data for a reference by mistake
+ * only holds a rewrite back.
+ */
+export function survey(root: JsonObject): Facts {
+  const facts: Facts = { refs: [], ids: [], scope: null, keys: new Set(), itemList: false };
+  const stack: [Json, string][] = [[root, '']];
+  for (let top = stack.pop(); top; top = stack.pop()) {
+    const [v, at] = top;
+    if (typeof v !== 'object' || v === null) continue;
+    for (const [k, child] of Object.entries(v)) {
+      if (!Array.isArray(v)) {
+        facts.keys.add(k);
+        if (k === 'items' && Array.isArray(child)) facts.itemList = true;
+        if (typeof child === 'string') {
+          if (k === '$ref') facts.refs.push({ from: at, ref: child });
+          if (k === '$id') facts.ids.push(child);
+          if (
+            (k === '$id' && at) ||
+            ['$anchor', '$dynamicAnchor', '$dynamicRef', '$recursiveRef'].includes(k)
+          )
+            facts.scope = k;
+        }
+      }
+      if (typeof child === 'object' && child !== null) stack.push([child, ptr(at, k)]);
+    }
+  }
+  return facts;
+}
+
 /** Pointers, relative to the schema root, that a $ref points to, and those that can reach themselves. */
-export function refTargets(root: JsonObject, nodes: Node[], rootPointer: string) {
+export function refTargets(root: JsonObject, found: Facts['refs']) {
   const refs: { from: string; to: string }[] = [];
-  for (const n of nodes) {
-    const ref = own(n.schema, '$ref');
-    if (typeof ref !== 'string') continue;
+  for (const { from, ref } of found) {
     const r = resolve(root, ref);
-    if (r.kind === 'local') refs.push({ from: n.pointer.slice(rootPointer.length), to: r.pointer });
+    if (r.kind === 'local') refs.push({ from, to: r.pointer });
   }
   if (refs.length > LIMITS.refs)
     throw new InputError(

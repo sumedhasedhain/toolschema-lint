@@ -19,9 +19,10 @@ export const ALL_TARGETS = Object.keys(TARGETS) as Target[];
 export type Severity = 'error' | 'warning' | 'info';
 
 /**
- * What the cited page says happens.
- * rejected: the request or tool is refused. ignored: accepted, then not enforced.
- * undocumented: not on the provider's list of supported features, outcome not stated.
+ * What the cited page says.
+ * rejected: the provider refuses it, or it breaks something the page says "must" be so or is
+ * "required"; such a page does not always name the error. ignored: accepted, then not enforced, or
+ * the value is lost. undocumented: not among what the page lists or describes, outcome not stated.
  * advice: a recommendation. heuristic: this project's own opinion, no provider source.
  */
 export type Effect = 'rejected' | 'ignored' | 'undocumented' | 'advice' | 'heuristic';
@@ -35,7 +36,7 @@ export interface Source {
 }
 
 export interface Rewrite {
-  /** safe: accepts and rejects the same values. changes: it does not, `note` says how. */
+  /** safe: accepts and rejects the same values. changes: that is not so, or cannot be shown. */
   kind: 'safe' | 'changes';
   note: string;
   /** Mutates the schema node in place. Returns false if it could not be applied. */
@@ -45,9 +46,14 @@ export interface Rewrite {
    * withholds the rewrite if a $ref elsewhere points at or into one of them.
    */
   moves: string[];
+  /** True if the rewrite is only right when every $ref points where it seems to. */
+  follows?: boolean;
   /** Pointer of the schema that `apply` mutates. Filled in by lint(). */
   at?: string;
 }
+
+/** A rewrite, or the reason why none is offered although one might be expected. */
+export type Offer = Rewrite | string | undefined;
 
 export interface Finding {
   rule: string;
@@ -63,6 +69,8 @@ export interface Finding {
   message: string;
   source: Source | null;
   rewrite?: Rewrite;
+  /** Why a rewrite is held back that could break or change the schema. */
+  withheld?: string;
 }
 
 export type Format =

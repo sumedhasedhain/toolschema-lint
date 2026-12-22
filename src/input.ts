@@ -42,6 +42,37 @@ export function parseJson(text: string): Json {
   return doc;
 }
 
+/** A decimal number as its digits without zeros at either end, and the power of ten they start at. */
+function decimal(text: string): string {
+  const [, sign, whole = '', part = '', power = '0'] =
+    /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([-+]?\d+))?$/.exec(text) ?? [];
+  const all = whole + part;
+  const digits = all.replace(/^0+/, '');
+  if (!digits) return '0';
+  const at = Number(power) - part.length + digits.length;
+  return `${sign}${digits.replace(/0+$/, '')}@${at}`;
+}
+
+/**
+ * The first number in a JSON text that JavaScript cannot hold exactly, such as the largest 64-bit
+ * integer. Parsing has already rounded it, so writing the document out again would change it.
+ */
+export function inexactNumber(text: string): { text: string; line: number } | null {
+  for (const m of text.matchAll(/"(?:[^"\\]+|\\.)*"|-?\d[\d.eE+-]*/g))
+    if (!m[0].startsWith('"') && decimal(m[0]) !== decimal(String(Number(m[0]))))
+      return { text: m[0].slice(0, 60), line: text.slice(0, m.index).split('\n').length };
+  return null;
+}
+
+/** Refuses a text whose numbers would not survive being rewritten. */
+export function checkNumbers(text: string): void {
+  const n = inexactNumber(text);
+  if (n)
+    throw new InputError(
+      `line ${n.line} has the number ${n.text}, which JavaScript cannot hold exactly. Rewriting would change it, so nothing was rewritten. Change the number, or edit the file by hand.`,
+    );
+}
+
 /** Finds the tool definitions in a document. `from` settles the one ambiguous shape. */
 export function extract(doc: Json, from?: Format): Parsed {
   const tools: Tool[] = [];

@@ -1,7 +1,7 @@
 import type { Finding, Format, Json, Target } from './model.ts';
 import { InputError } from './model.ts';
 import { extract } from './input.ts';
-import { lint } from './lint.ts';
+import { lint, upwards } from './lint.ts';
 
 export interface Applied {
   rule: string;
@@ -10,14 +10,20 @@ export interface Applied {
   kind: 'safe' | 'changes';
   note: string;
 }
+export interface Withheld {
+  rule: string;
+  tool: string | null;
+  pointer: string;
+  reason: string;
+}
 export interface FixResult {
   doc: Json;
   applied: Applied[];
   /** Rewrites that were available but change what the schema accepts, and so were not made. */
   held: number;
+  /** Rewrites that were not made because they could not be shown to be right for this schema. */
+  withheld: Withheld[];
 }
-
-const related = (a: string, b: string) => a === b || a.startsWith(b + '/') || b.startsWith(a + '/');
 
 /**
  * Applies the rewrites for one target to a copy of the document until none is left. Each pass
@@ -30,10 +36,13 @@ export function fix(
 ): FixResult {
   const copy = structuredClone(doc);
   const applied: Applied[] = [];
-  const refused = new Set<string>();
+  const refused = new Map<string, Withheld>();
   for (let pass = 0; pass < 5000; pass++) {
-    const touched: string[] = [];
+    // Pointers rewritten in this pass, and everything above them.
+    const touched = new Set<string>();
+    const above = new Set<string>();
     let held = 0;
+    const withheld: Withheld[] = [];
     let findings: Finding[];
     try {
       findings = lint(extract(copy, options.from), { targets: [target], quality: false });
@@ -44,6 +53,8 @@ export function fix(
       );
     }
     for (const f of findings) {
+      const place = { rule: f.rule, tool: f.tool, pointer: f.pointer };
+      if (f.withheld) withheld.push({ ...place, reason: f.withheld });
       if (!f.rewrite) continue;
       if (f.rewrite.kind === 'changes' && !options.allowChanges) {
         held++;
@@ -52,21 +63,23 @@ export function fix(
       const id = `${f.rule} ${f.pointer}`;
       // A rewrite holds references into the tree, so one pass never touches the same branch twice.
       const node = f.rewrite.at ?? '';
-      if (refused.has(id) || touched.some((t) => related(t, node))) continue;
+      if (refused.has(id) || above.has(node)) continue;
+      const path = [...upwards(node)];
+      if (path.some((p) => touched.has(p))) continue;
       if (!f.rewrite.apply()) {
-        refused.add(id);
+        refused.set(id, { ...place, reason: 'it would make the schema too large.' });
         continue;
       }
-      touched.push(node);
+      touched.add(node);
+      for (const p of path) above.add(p);
       applied.push({
-        rule: f.rule,
-        tool: f.tool,
-        pointer: f.pointer,
+        ...place,
         kind: f.rewrite.kind,
         note: f.rewrite.note,
       });
     }
-    if (!touched.length) return { doc: copy, applied, held };
+    if (!touched.size)
+      return { doc: copy, applied, held, withheld: [...withheld, ...refused.values()] };
   }
   throw new InputError(
     'The rewrites did not settle after 5000 passes. Please report this schema as a bug.',

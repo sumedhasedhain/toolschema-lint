@@ -29,12 +29,16 @@ export function matrix(
 ): { tool: Tool | null; cells: { target: Target; verdict: Verdict; count: number }[] }[] {
   const rows: (Tool | null)[] = [...parsed.tools];
   if (findings.some((f) => f.toolIndex < 0 && f.targets.length)) rows.push(null);
+  const by = new Map<number, Finding[]>();
+  for (const f of findings) {
+    const list = by.get(f.toolIndex);
+    if (list) list.push(f);
+    else by.set(f.toolIndex, [f]);
+  }
   return rows.map((tool) => ({
     tool,
     cells: targets.map((target) => {
-      const mine = findings.filter(
-        (f) => f.toolIndex === (tool?.index ?? -1) && f.targets.includes(target),
-      );
+      const mine = (by.get(tool?.index ?? -1) ?? []).filter((f) => f.targets.includes(target));
       const verdict = WORST.find((w) => mine.some((f) => f.effect === w)) ?? 'ok';
       return { target, verdict, count: mine.length };
     }),
@@ -106,12 +110,13 @@ export function toText(reports: FileReport[], targets: Target[]): string {
         `${printable(r.file)}:${p.line}:${p.column} ${f.severity} ${f.rule}${fixable}`,
         `  ${f.tool === null ? '' : printable(f.tool || '(no name)') + ': '}${printable(f.message)}` +
           (f.targets.length ? ` (${f.targets.join(', ')})` : ''),
+        ...(f.withheld ? [`  no rewrite: ${printable(f.withheld)}`] : []),
       );
     }
     const cited = new Map(findings.flatMap((f) => (f.source ? [[f.rule, f.source] as const] : [])));
     if (cited.size) out.push('', 'Sources');
     for (const [rule, source] of cited)
-      out.push(`  ${rule}: ${source.url} (checked ${source.checked})`);
+      out.push(`  ${rule}: ${source.url} (checked ${source.checked})`, `    "${source.quote}"`);
     if (findings.length) out.push('');
     out.push(
       findings.length
@@ -142,10 +147,11 @@ export function toJson(reports: FileReport[], targets: Target[]): string {
           warning: count(r.findings, 'warning'),
           info: count(r.findings, 'info'),
         },
-        findings: r.findings.map(({ rewrite, toolIndex: _, ...f }) => ({
+        findings: r.findings.map(({ rewrite, withheld, toolIndex: _, ...f }) => ({
           ...f,
           ...at(r, f as Finding),
           fix: rewrite ? { kind: rewrite.kind, note: rewrite.note } : null,
+          withheld: withheld ?? null,
         })),
       })),
     },

@@ -53,6 +53,25 @@ Responses may silently turn strict mode off when strict is omitted.
 - Quote: `Responses requests will attempt to normalize your schema into strict mode when possible, and will fall back to non-strict, best-effort function calling if the schema cannot be made compatible with strict mode.`
 - Note: Only for definitions in the Responses shape.
 
+## openai/invalid-schema
+
+Every keyword needs a value of the right kind.
+
+- warning, undocumented
+- Targets: `openai`
+- Source, checked 2026-12-22: <https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create>
+- Quote: `The parameters the functions accepts, described as a JSON Schema object.`
+
+## openai-strict/invalid-schema
+
+Every keyword needs a value of the right kind.
+
+- error, rejected
+- Targets: `openai-strict`
+- Source, checked 2026-12-22: <https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas>
+- Quote: `Structured Outputs supports these JSON Schema types and keywords. [...] If you turn on Structured Outputs by supplying strict: true and call the API with an unsupported JSON Schema, you will receive an error.`
+- Note: null is accepted as a type: it is not in the list, but the pages use it in examples.
+
 ## openai-strict/root-object
 
 The root schema must have type "object".
@@ -116,7 +135,8 @@ A $ref should stand alone.
 - info, advice
 - Targets: `openai-strict`
 - Source, checked 2026-12-22: <https://github.com/openai/openai-node/blob/main/examples/client/job-inputs.md#check-strict-schemas>
-- Quote: `If you get schema_ref_siblings, use the local $ref on its own or replace it with the full schema.`
+- Quote: `If you get schema_ref_siblings, use the local $ref on its own or replace it with the full schema. The check skips this warning under anyOf.`
+- Note: Anything below an anyOf is skipped, as in the example linter.
 
 ## openai-strict/missing-type
 
@@ -157,6 +177,15 @@ Tool name must be 1 to 128 letters, digits, underscores or dashes.
 - Source, checked 2026-12-22: <https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools>
 - Quote: `Must match the regex ^[a-zA-Z0-9_-]{1,128}$.`
 
+## anthropic/invalid-schema
+
+Every keyword needs a value of the right kind.
+
+- warning, undocumented
+- Targets: `anthropic`, `anthropic-strict`, `anthropic-strict-later`
+- Source, checked 2026-12-22: <https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools>
+- Quote: `A JSON Schema object defining the expected parameters for the tool.`
+
 ## anthropic/root-object
 
 The root schema must have type "object".
@@ -174,6 +203,26 @@ Every object needs additionalProperties: false.
 - Targets: `anthropic-strict`, `anthropic-strict-later`
 - Source, checked 2026-12-22: <https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules>
 - Quote: `required and additionalProperties (must be set to false for objects) [...] These features return a 400 error with details: [...] additionalProperties set to anything other than false`
+
+## anthropic-strict/empty-object
+
+An object that lists no properties can only be {}.
+
+- warning, ignored
+- Targets: `anthropic-strict`, `anthropic-strict-later`
+- Source, checked 2026-12-22: <https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules>
+- Quote: `The API accepts an object with empty or missing properties, but Claude can only return {} for it. [...] If you don't know the keys in advance, use an array instead. Give each item a key and a value, as in this schema`
+- Note: The root is not reported, because that is how a tool without parameters looks.
+
+## anthropic-strict/property-order
+
+Optional properties belong after the required ones.
+
+- warning, advice
+- Targets: `anthropic-strict`
+- Source, checked 2026-12-22: <https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules>
+- Quote: `It can skip an optional property, and it can't go back to that property after it writes a later one. [...] If Claude starts with name, the output can't include notes, even when your input has a value for it. [...] If you keep optional properties, list them after the required ones.`
+- Note: The page limits this to Claude 5.5 and earlier models.
 
 ## anthropic-strict/unsupported-keyword
 
@@ -212,7 +261,7 @@ allOf with conflicting or nested parts.
 - Targets: `anthropic-strict`, `anthropic-strict-later`
 - Source, checked 2026-12-22: <https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules>
 - Quote: `These features return a 400 error with details: [...] allOf with schemas that conflict (for example, different type values) [...] allOf with two or more schemas when one of them directly contains $ref, anyOf, or allOf`
-- Note: The only conflict checked is different type values.
+- Note: Two conflicts are checked: different type values, and a part that is closed although another part requires a key it does not list.
 
 ## anthropic-strict/enum-values
 
@@ -366,7 +415,27 @@ A function declaration needs a description.
 - Targets: `gemini`
 - Source, checked 2026-12-22: <https://aistudio.google.com/api-reference/generate-content>
 - Quote: `description: required string [...] A brief description of the function.`
-- Note: The page marks the field as required and does not state the error.
+- Note: The page marks the field as required. It does not name an error.
+
+## gemini/invalid-schema
+
+Every keyword needs a value of the right kind.
+
+- warning, undocumented
+- Targets: `gemini`
+- Source, checked 2026-12-22: <https://aistudio.google.com/api-reference/generate-content>
+- Quote: `STRING: String type. [...] NUMBER: Number type. [...] INTEGER: Integer type. [...] BOOLEAN: Boolean type. [...] ARRAY: Array type. [...] OBJECT: Object type. [...] NULL: Null type. [...] maxItems: string`
+- Note: Types are accepted all in upper case, as in this reference, and all in lower case, as in most of Google's examples. Counts such as minItems may be strings of digits, because the reference types them as strings.
+
+## gemini/invalid-json-schema
+
+Every keyword needs a value of the right kind.
+
+- warning, undocumented
+- Targets: `gemini-json`
+- Source, checked 2026-12-22: <https://aistudio.google.com/docs/structured-output#json-schema-support>
+- Quote: `The following values of type are supported: [...] string [...] number [...] integer [...] boolean [...] object [...] array [...] null`
+- Note: Stated for structured output. One example on the function calling page has types in upper case, so a root "OBJECT" is not reported as refused.
 
 ## gemini/root-object
 
@@ -481,6 +550,26 @@ The root schema must have type "object".
 - Source, checked 2026-12-22: <https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts>
 - Quote: `Tool arguments are always JSON objects, so type: "object" is required at the root.`
 
+## mcp/invalid-schema
+
+Every keyword needs a value of the right kind.
+
+- error, rejected
+- Targets: `mcp`
+- Source, checked 2026-12-22: <https://modelcontextprotocol.io/specification/2026-07-28/basic/index>
+- Quote: `Schemas MUST be valid according to their declared or default dialect`
+- Note: Checked: the kind of value each keyword has. Not checked: whether pattern is a valid regular expression.
+
+## mcp/composition-types
+
+Keep properties at the root and out of union branches.
+
+- info, advice
+- Targets: `mcp`
+- Source, checked 2026-12-22: <https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts>
+- Quote: `When using composition keywords, declare properties at the schema root and keep the branches to presence assertions such as required.`
+- Note: Only allOf, anyOf and oneOf at the root are checked.
+
 ## mcp/no-parameters
 
 Say explicitly that a tool takes no parameters.
@@ -501,12 +590,13 @@ Only JSON Schema 2020-12 is sure to be supported.
 
 ## mcp/remote-ref
 
-Clients must not fetch a remote $ref.
+Clients must not fetch a remote $ref, and should refuse the schema.
 
-- warning, ignored
+- warning, advice
 - Targets: `mcp`
 - Source, checked 2026-12-22: <https://modelcontextprotocol.io/specification/2026-07-28/basic/index>
-- Quote: `Implementations MUST NOT automatically dereference $ref values that resolve to a network URI.`
+- Quote: `Implementations MUST NOT automatically dereference $ref values that resolve to a network URI. [...] Schemas that fail to validate due to an unresolved external $ref SHOULD be rejected rather than silently treated as permissive.`
+- Note: Advice and not "rejected", because the page says SHOULD and lets clients offer an opt-in to fetch.
 
 ## mcp/x-mcp-header
 

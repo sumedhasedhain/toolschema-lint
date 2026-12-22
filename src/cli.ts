@@ -2,7 +2,7 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { fix } from './fix.ts';
-import { FORMATS, extract, parseJson } from './input.ts';
+import { FORMATS, checkNumbers, extract, parseJson } from './input.ts';
 import { lint } from './lint.ts';
 import { locate } from './locate.ts';
 import { ALL_TARGETS, type Format, InputError, LIMITS, TARGETS, type Target } from './model.ts';
@@ -101,7 +101,7 @@ function main(): number {
               (r) =>
                 `${r.id} (${r.severity}, ${r.effect})\n  ${r.title}\n  ` +
                 (r.source
-                  ? `${r.source.url} (checked ${r.source.checked})`
+                  ? `${r.source.url} (checked ${r.source.checked})\n  "${r.source.quote}"`
                   : 'heuristic, no provider source'),
             )
             .join('\n'),
@@ -138,11 +138,16 @@ function main(): number {
           process.stderr.write(
             `${a.kind === 'safe' ? 'fixed' : 'warning: meaning changed'} ${printable(`${a.pointer} ${a.rule}: ${a.note}`)}\n`,
           );
+        for (const w of r.withheld)
+          process.stderr.write(
+            `not rewritten ${printable(`${w.pointer} ${w.rule}: ${w.reason}`)}\n`,
+          );
         if (r.held)
           process.stderr.write(
             `${r.held} more rewrite${r.held === 1 ? ' changes' : 's change'} what the schema accepts. Review, then add --allow-changes.\n`,
           );
         if (r.applied.length) {
+          checkNumbers(text);
           const indent = /^\{?\[?\r?\n([ \t]+)/.exec(text)?.[1] ?? 2;
           text = JSON.stringify(r.doc, null, indent) + '\n';
           parsed = extract(parseJson(text), from);

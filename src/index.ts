@@ -1,5 +1,5 @@
-export { extract, parseJson, type Parsed } from './input.ts';
-export { fix, type Applied, type FixResult } from './fix.ts';
+export { checkNumbers, extract, parseJson, type Parsed } from './input.ts';
+export { fix, type Applied, type FixResult, type Withheld } from './fix.ts';
 export { estimateTokens, lint, type LintOptions } from './lint.ts';
 export { locate, type Position } from './locate.ts';
 export {

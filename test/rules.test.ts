@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fix } from '../src/fix.ts';
 import { extract } from '../src/input.ts';
 import { lint } from '../src/lint.ts';
 import type { Json, Target } from '../src/model.ts';
@@ -112,6 +113,40 @@ describe('documented examples pass', () => {
     ).toEqual([]);
   });
 
+  // From "Preferred workaround" on Google's function calling page: types in upper case.
+  const update: Json = {
+    name: 'update',
+    description: 'Update working notes (previous step analysis, plan, next step, external note).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        previous_step: {
+          type: 'STRING',
+          description: 'Key findings and outcomes since the previous step.',
+        },
+        plan: { type: 'STRING', description: 'The current status of the plan.' },
+      },
+      required: ['previous_step', 'plan'],
+    },
+  };
+  it('Gemini update, with types in upper case', () => {
+    const doc: Json = [{ functionDeclarations: [update] }];
+    expect(ids(doc, ['gemini'])).toEqual([]);
+    expect(ids(doc, ['gemini-json'])).not.toContain('gemini/root-object');
+  });
+
+  it('the same declaration for others: object rules still see it, and a rewrite is offered', () => {
+    const doc: Json = [{ functionDeclarations: [update] }];
+    for (const t of ['openai-strict', 'anthropic-strict'] as const) {
+      const found = lint(extract(doc), { targets: [t], quality: false });
+      expect(found.map((f) => f.rule)).toContain(`${t}/additional-properties`);
+      expect(found.find((f) => f.rule.endsWith('/root-object'))?.rewrite?.kind).toBe('changes');
+      const { doc: fixed } = fix(doc, t, { allowChanges: true });
+      expect(lint(extract(fixed), { targets: [t], quality: false })).toEqual([]);
+      expect(JSON.stringify(fixed)).not.toMatch(/OBJECT|STRING/);
+    }
+  });
+
   it('MCP execute_sql with x-mcp-header', () => {
     const doc: Json = {
       tools: [
@@ -186,9 +221,9 @@ describe('details', () => {
     expect(run(wide(12, { type: 'string' }), wide(13, { type: 'string' }))).toEqual([
       '25 optional parameters across all tools; the limit is 24.',
     ]);
-    expect(run(wide(8, { type: ['string', 'null'] }), wide(9, { anyOf: [] }))).toEqual([
-      '17 parameters with union types across all tools; the limit is 16.',
-    ]);
+    expect(
+      run(wide(8, { type: ['string', 'null'] }), wide(9, { anyOf: [{ type: 'string' }] })),
+    ).toEqual(['17 parameters with union types across all tools; the limit is 16.']);
   });
 
   it('checks each x-mcp-header constraint', () => {
@@ -210,8 +245,40 @@ describe('details', () => {
     expect(regexFeatures('(?<n>a)\\k<n>')).toEqual(['a backreference']);
     expect(regexFeatures('(?<=a)b')).toEqual(['lookaround']);
     expect(regexFeatures('\\Bx')).toEqual(['a word boundary']);
+    expect(regexFeatures('\\bx')).toEqual(['a word boundary']);
     expect(regexFeatures('[\\b\\1(?=]\\\\1')).toEqual([]);
     expect(regexFeatures('\\')).toEqual([]);
+  });
+
+  it('reports a remote $ref with what the page says about it', () => {
+    const [f] = only(obj({ $ref: 'https://example.com/a.json' }), 'mcp', 'mcp/remote-ref');
+    expect(f?.effect).toBe('advice');
+    expect(f?.source?.quote).toMatch(/SHOULD be rejected rather than silently treated/);
+  });
+
+  it('does not call a $ref missing when an $id changes where it points', () => {
+    const s = obj({ $id: 'p.json', $ref: '#/$defs/x', $defs: { x: { type: 'string' } } });
+    expect(ids([tool(s)])).not.toContain('quality/unresolved-ref');
+  });
+
+  it('leaves $ref siblings under anyOf alone, as the page says', () => {
+    const defs: Json = { a: { type: 'string' } };
+    const ref: Json = { $ref: '#/$defs/a', description: 'x' };
+    const r = 'openai-strict/ref-siblings';
+    expect(
+      only(obj({ anyOf: [ref, { type: 'null' }] }, { $defs: defs }), 'openai-strict', r),
+    ).toEqual([]);
+  });
+
+  it('warns about an open object without keys, and names the way out', () => {
+    for (const t of ['openai-strict', 'anthropic-strict'] as const) {
+      const [f] = only(obj({ type: 'object' }), t, `${t}/additional-properties`);
+      expect(f?.message).toMatch(/key, value/);
+    }
+    // Parts of an allOf are not values of their own.
+    expect(
+      only(obj({ allOf: [{ type: 'object' }] }), 'anthropic-strict', 'anthropic-strict/empty'),
+    ).toEqual([]);
   });
 
   it('reports non-standard keywords beside anyOf or on objects only, as the page says', () => {

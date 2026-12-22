@@ -12,15 +12,35 @@ import { ALL_TARGETS, type Json, type JsonObject, type Target } from '../src/mod
 import { RULES } from '../src/rules.ts';
 import { FIXTURES, obj, tool } from './fixtures.ts';
 
+const newAjv = () => new Ajv2020({ strict: false, validateFormats: false, logger: false });
+// A new instance compiles the meta-schemas again, which is most of the time these tests take.
+const shared = newAjv();
 const accepts = (schema: Json) => {
-  const ajv = new Ajv2020({ strict: false, validateFormats: false, logger: false });
-  return ajv.compile(schema as object) as (v: unknown) => boolean;
+  const named = /"\$(id|anchor|dynamicAnchor)"/.test(JSON.stringify(schema));
+  return (named ? newAjv() : shared).compile(schema as object) as (v: unknown) => boolean;
 };
+/** The schema as plain JSON Schema reads it, where nullable is an unknown keyword. Ajv knows it. */
+const withoutNullable = (v: Json): Json =>
+  Array.isArray(v)
+    ? v.map(withoutNullable)
+    : typeof v === 'object' && v !== null
+      ? Object.fromEntries(
+          Object.entries(v)
+            .filter(([k]) => k !== 'nullable')
+            .map(([k, x]) => [k, withoutNullable(x)]),
+        )
+      : v;
 const schemaOf = (doc: Json) => (doc as JsonObject[])[0]?.input_schema as Json;
 
 /** Runs the rewrites on `schema` as the type of parameter p, and returns both versions. */
-function rewrite(schema: JsonObject, target: Target, allowChanges = false, defs?: JsonObject) {
-  const before = [tool(obj(schema, defs ? { $defs: defs } : {}))];
+function rewrite(
+  schema: JsonObject,
+  target: Target,
+  allowChanges = false,
+  defs?: JsonObject,
+  extra: JsonObject = {},
+) {
+  const before = [tool(obj(schema, { ...(defs ? { $defs: defs } : {}), ...extra }))];
   const result = fix(before, target, { allowChanges });
   return { before: schemaOf(before), after: schemaOf(result.doc), ...result };
 }
@@ -31,11 +51,22 @@ const VALUES: Json[] = [
   ...[[], [1], [1, 1], ['a'], ['a', 'b'], ['a', 'a'], [null], [[]]],
   ...[{}, { a: 1 }, { a: 'a' }, { b: 'b' }, { a: 'a', b: 'b' }, { k: 'x' }, { k: 'y', n: 1 }],
   ...[{ k: 'x', n: 1 }, { k: 'y' }, { a: null }, { z: 1 }, { a: { a: 'a' } }],
+  ...[
+    { a: 'a', k: 'x' },
+    { a: 1, k: 1 },
+    { a: null, k: null },
+    { a: 'a', b: 1 },
+  ],
 ];
 const verdicts = (schema: Json) => {
   const ok = accepts(schema);
   return VALUES.map((v) => ok({ p: v }));
 };
+/** Both readings of nullable, except where the target itself defines nullable. */
+const readings = (schema: Json, target: Target) =>
+  target === 'gemini'
+    ? verdicts(schema)
+    : [...verdicts(schema), ...verdicts(withoutNullable(schema))];
 
 describe('safe rewrites accept and reject the same values', () => {
   const branch = (k: string, extra: JsonObject = {}): JsonObject => ({
@@ -82,7 +113,18 @@ describe('safe rewrites accept and reject the same values', () => {
       'anthropic-strict',
       { type: 'string', anyOf: [{ enum: ['a'] }, { pattern: 'b' }] },
     ],
-    ['nullable to type', 'anthropic-strict-later', { type: 'string', nullable: true }],
+    ['null type that the enum refuses', 'gemini', { type: ['string', 'null'], enum: ['a', 'b'] }],
+    ['null type that the const refuses', 'gemini', { type: ['string', 'null'], const: 'a' }],
+    [
+      'optional property moved last',
+      'anthropic-strict',
+      {
+        type: 'object',
+        properties: { b: { type: 'string' }, a: { type: 'string' } },
+        required: ['a'],
+        additionalProperties: false,
+      },
+    ],
     ['annotations', 'gemini', { type: 'string', examples: ['a'], $comment: 'c', 'x-order': 1 }],
     ['type of const', 'openai-strict', { const: 'x' }],
     ['type of enum', 'openai-strict', { enum: ['a', 1, 1.5, null] }],
@@ -92,7 +134,7 @@ describe('safe rewrites accept and reject the same values', () => {
     const r = rewrite(schema, target, false, defs);
     expect(r.applied.length).toBeGreaterThan(0);
     expect(r.applied.every((a) => a.kind === 'safe')).toBe(true);
-    expect(verdicts(r.after)).toEqual(verdicts(r.before));
+    expect(readings(r.after, target)).toEqual(readings(r.before, target));
     // At least one value each way, or the comparison would prove nothing.
     expect(new Set(verdicts(r.before)).size).toBe(2);
   });
@@ -144,6 +186,206 @@ describe('look-alikes are not called safe', () => {
     expect(rewrite({ allOf: [closed('a'), closed('b')] }, 'openai-strict').applied).toEqual([]);
     const clash = { allOf: [{ minLength: 1 }, { minLength: 2 }] };
     expect(rewrite(clash, 'openai-strict').applied).toEqual([]);
+  });
+});
+
+describe('schemas where a rewrite cannot be shown to be safe', () => {
+  const str: JsonObject = { type: 'string' };
+  const cases: [string, Target, JsonObject, JsonObject | undefined, JsonObject?][] = [
+    [
+      'a $ref under dependencies',
+      'gemini',
+      { type: 'object', dependencies: { a: { $ref: '#/$defs/x' } } },
+      { x: { required: ['b'] } },
+    ],
+    [
+      'a $ref under contentSchema',
+      'gemini',
+      { type: 'string', contentSchema: { $ref: '#/$defs/x' } },
+      { x: str },
+    ],
+    [
+      'a $ref behind a keyword nobody knows',
+      'gemini',
+      { type: 'object', properties: { a: { $ref: '#/x-types/t' } } },
+      { x: str },
+      { 'x-types': { t: { type: 'array', items: { $ref: '#/$defs/x' } } } },
+    ],
+    ['a $ref to an $id', 'gemini', { $ref: 'a.json' }, { a: { $id: 'a.json', ...str } }],
+    ['a $ref to an $anchor', 'gemini', { $ref: '#here' }, { a: { $anchor: 'here', ...str } }],
+    [
+      'a definition with an $anchor, used twice',
+      'gemini',
+      { type: 'object', properties: { a: { $ref: '#/$defs/a' }, b: { $ref: '#/$defs/a' } } },
+      { a: { $anchor: 'here', ...str } },
+    ],
+    [
+      'a definition with its own $id and $defs',
+      'gemini',
+      { $ref: '#/$defs/a' },
+      {
+        a: {
+          $id: 'a.json',
+          type: 'object',
+          properties: { a: { $ref: '#/$defs/z' } },
+          $defs: { z: { type: 'integer' } },
+        },
+        z: str,
+      },
+    ],
+    [
+      'additionalProperties: true under unevaluatedProperties',
+      'gemini',
+      {
+        type: 'object',
+        unevaluatedProperties: false,
+        anyOf: [{ type: 'object', additionalProperties: true }],
+      },
+      undefined,
+    ],
+    [
+      'the same through a definition',
+      'gemini',
+      { $ref: '#/$defs/open', unevaluatedProperties: false },
+      { open: { type: 'object', additionalProperties: true } },
+    ],
+    [
+      'an allOf that an $id is resolved through',
+      'openai-strict',
+      { type: 'object', properties: { a: { allOf: [str] }, b: { $ref: 'r.json#/allOf/0' } } },
+      undefined,
+      { $id: 'r.json', allOf: [{ type: 'object' }] },
+    ],
+  ];
+  it.each(cases)('%s (%s)', (_name, target, schema, defs, extra) => {
+    const r = rewrite(schema, target, false, defs, extra);
+    expect(verdicts(r.after)).toEqual(verdicts(r.before));
+    // Either the reference could be inlined first, or something was held back with a reason.
+    if (r.withheld.length === 0) expect(JSON.stringify(r.after)).not.toContain('$ref');
+    for (const w of r.withheld) expect(w.reason.length).toBeGreaterThan(20);
+    // With --allow-changes the meaning may change, but every reference must still resolve.
+    accepts(rewrite(schema, target, true, defs, extra).after);
+  });
+
+  it('does not rewrite a schema that a validator would refuse to read', () => {
+    const r = rewrite({ const: 'x', required: 'x' }, 'gemini');
+    expect(r.applied).toEqual([]);
+    expect(r.withheld[0]?.reason).toMatch(/not valid JSON Schema/);
+  });
+
+  it('keeps null out of a union it cannot rewrite', () => {
+    const r = rewrite({ type: ['string', 'null'], anyOf: [{ enum: ['a'] }] }, 'gemini');
+    expect(verdicts(r.after)).toEqual(verdicts(r.before));
+    expect(JSON.stringify(r.after)).not.toContain('nullable');
+  });
+
+  it('keeps an old dialect that the schema depends on', () => {
+    const old: JsonObject = {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: { a: { type: 'array', items: [str] } },
+    };
+    const kept = fix([tool(old)], 'gemini');
+    expect((schemaOf(kept.doc) as JsonObject).$schema).toBeDefined();
+    const plain = fix([tool({ ...old, properties: { a: str } })], 'gemini');
+    expect((schemaOf(plain.doc) as JsonObject).$schema).toBeUndefined();
+  });
+});
+
+describe('closing objects never makes a schema impossible to satisfy', () => {
+  const str: JsonObject = { type: 'string' };
+  const part = (k: string, type = 'string'): JsonObject => ({
+    type: 'object',
+    properties: { [k]: { type } },
+    required: [k],
+  });
+  const both = { a: 'x', b: 1 };
+  const cases: [string, JsonObject, Json, boolean, JsonObject?][] = [
+    ['allOf', { allOf: [part('a'), part('b', 'integer')] }, both, true],
+    ['allOf beside properties', { ...part('a'), allOf: [part('b', 'integer')] }, both, true],
+    [
+      'allOf that cannot be merged',
+      {
+        allOf: [
+          part('a'),
+          { ...part('b', 'integer'), properties: { a: { type: 'string', pattern: 'x' }, b: {} } },
+        ],
+      },
+      both,
+      false,
+    ],
+    [
+      'anyOf branches that add keys',
+      { ...part('a'), anyOf: [part('b', 'integer'), part('c')] },
+      both,
+      false,
+    ],
+    [
+      'then that adds keys',
+      { ...part('a'), if: { required: ['a'] }, then: part('b', 'integer') },
+      both,
+      false,
+    ],
+    [
+      'dependentSchemas',
+      { ...part('a'), dependentSchemas: { a: part('b', 'integer') } },
+      both,
+      false,
+    ],
+    ['dependencies', { ...part('a'), dependencies: { a: part('b', 'integer') } }, both, false],
+    ['not', { ...part('a'), not: part('z') }, { a: 'x' }, false],
+    [
+      'definitions combined by allOf',
+      { allOf: [{ $ref: '#/$defs/base' }, part('b', 'integer')] },
+      both,
+      false,
+      { base: part('a') },
+    ],
+    [
+      'a definition used beside properties',
+      { $ref: '#/$defs/base', ...part('b', 'integer') },
+      both,
+      false,
+      { base: part('a') },
+    ],
+    [
+      'a union in a definition used by allOf',
+      { allOf: [{ $ref: '#/$defs/u' }, part('b', 'integer')] },
+      both,
+      false,
+      { u: { anyOf: [part('a'), part('c')] } },
+    ],
+    ['a required key that is not listed', { ...part('a'), required: ['a', 'b'] }, both, false],
+    [
+      'an optional property that two parts share',
+      {
+        allOf: [
+          { type: 'object', properties: { a: str } },
+          { type: 'object', properties: { a: str, b: { type: 'integer' } }, required: ['b'] },
+        ],
+      },
+      both,
+      true,
+    ],
+    ['a plain union', { anyOf: [part('a'), part('b', 'integer')] }, { a: 'x' }, true],
+  ];
+  for (const target of ['openai-strict', 'anthropic-strict', 'anthropic-strict-later'] as const)
+    it.each(cases)(`%s (${target})`, (_name, schema, value, clean, defs) => {
+      const r = rewrite(schema, target, true, defs);
+      expect(accepts(r.before)({ p: value })).toBe(true);
+      const dropsNot = JSON.stringify(schema).includes('"not"');
+      expect(accepts(r.after)({ p: value }), JSON.stringify(r.after)).toBe(true);
+      const left = lint(extract(r.doc), { targets: [target], quality: false });
+      if (clean) expect(left).toEqual([]);
+      // What could not be closed must still be reported.
+      else if (!dropsNot) expect(left.map((f) => f.severity)).toContain('error');
+    });
+
+  it('reports parts that already exclude each other', () => {
+    const closed = (k: string) => ({ ...part(k), additionalProperties: false });
+    const doc = [tool(obj({ allOf: [closed('a'), closed('b')] }))];
+    const rules = lint(extract(doc), { targets: ['anthropic-strict'], quality: false });
+    expect(rules.map((f) => f.rule)).toContain('anthropic-strict/all-of');
   });
 });
 
@@ -200,6 +442,15 @@ describe('references into a part that a rewrite would move', () => {
 });
 
 describe('nullable', () => {
+  it('is not called safe to replace, because plain JSON Schema ignores it', () => {
+    const schema: JsonObject = { type: 'string', nullable: true };
+    expect(rewrite(schema, 'anthropic-strict-later')).toMatchObject({ applied: [], held: 1 });
+    const r = rewrite(schema, 'anthropic-strict-later', true);
+    expect(r.applied[0]?.note).toMatch(/JSON Schema/);
+    expect(verdicts(r.after)).toEqual(verdicts(r.before));
+    expect(verdicts(r.after)).not.toEqual(verdicts(withoutNullable(r.before)));
+  });
+
   it('uses the form the provider documents when an enum would still refuse null', () => {
     const schema: JsonObject = { type: 'string', nullable: true, enum: ['a'] };
     expect(rewrite(schema, 'anthropic-strict-later').held).toBe(1);
@@ -254,6 +505,15 @@ describe('random schemas', () => {
         ...(r() < 0.5 ? { required: ['a'] } : {}),
         ...(r() < 0.5 ? { additionalProperties: pick([true, false]) } : {}),
       }),
+      () => ({
+        type: 'object',
+        dependencies: pick<JsonObject>([{ a: ['b'] }, { a: { $ref: '#/$defs/o' } }, { a: sub() }]),
+      }),
+      () => ({
+        type: 'object',
+        unevaluatedProperties: false,
+        anyOf: [{ type: 'object', additionalProperties: true, required: ['a'] }, sub()],
+      }),
     ];
     return pick(depth > 0 ? [...nested, ...leaf.slice(0, 6)] : leaf)();
   }
@@ -262,30 +522,51 @@ describe('random schemas', () => {
     o: { type: 'object', properties: { a: { $ref: '#/$defs/s' } }, required: ['a'] },
     m: { oneOf: [{ type: 'string' }, { allOf: [{ type: 'integer' }] }] },
   };
+  // The same names, with one definition that opens its own scope.
+  const scoped: JsonObject = {
+    ...defs,
+    o: {
+      $id: 'o.json',
+      type: 'object',
+      properties: { a: { $ref: '#/$defs/s' } },
+      required: ['a'],
+      $defs: { s: { type: 'integer' } },
+    },
+  };
+  const defsFor = (seed: number) => (seed % 5 ? defs : scoped);
 
-  it.each(ALL_TARGETS)('safe rewrites for %s never change a verdict', (target) => {
-    let rewritten = 0;
-    for (let seed = 0; seed < 300; seed++) {
-      const r = rewrite(make(random(seed), 3), target, false, defs);
-      if (!r.applied.length) continue;
-      rewritten++;
-      expect(verdicts(r.after), `seed ${seed}`).toEqual(verdicts(r.before));
-    }
-    // The other targets have next to nothing to rewrite.
-    if (target.includes('-') || target === 'gemini') expect(rewritten).toBeGreaterThan(50);
-  });
-
-  it.each(ALL_TARGETS)('all rewrites for %s settle and are idempotent', (target) => {
-    for (let seed = 0; seed < 150; seed++) {
-      const doc = [tool(obj(make(random(seed), 3), { $defs: defs }))];
-      for (const allowChanges of [false, true]) {
-        const once = fix(doc, target, { allowChanges });
-        const twice = fix(once.doc, target, { allowChanges });
-        expect(twice.applied, `seed ${seed}`).toEqual([]);
-        expect(twice.doc).toEqual(once.doc);
+  it.each(ALL_TARGETS)(
+    'safe rewrites for %s never change a verdict',
+    (target) => {
+      let rewritten = 0;
+      for (let seed = 0; seed < 300; seed++) {
+        const r = rewrite(make(random(seed), 3), target, false, defsFor(seed));
+        if (!r.applied.length) continue;
+        rewritten++;
+        expect(readings(r.after, target), `seed ${seed}`).toEqual(readings(r.before, target));
       }
-    }
-  });
+      // The other targets have next to nothing to rewrite.
+      if (target.includes('-') || target === 'gemini') expect(rewritten).toBeGreaterThan(50);
+    },
+    60_000,
+  );
+
+  it.each(ALL_TARGETS)(
+    'all rewrites for %s settle and are idempotent',
+    (target) => {
+      for (let seed = 0; seed < 150; seed++) {
+        const doc = [tool(obj(make(random(seed), 3), { $defs: defsFor(seed) }))];
+        for (const allowChanges of [false, true]) {
+          const once = fix(doc, target, { allowChanges });
+          const twice = fix(once.doc, target, { allowChanges });
+          expect(twice.applied, `seed ${seed}`).toEqual([]);
+          expect(twice.doc).toEqual(once.doc);
+          accepts(schemaOf(once.doc));
+        }
+      }
+    },
+    60_000,
+  );
 });
 
 describe('fixed fixtures', () => {
@@ -294,10 +575,14 @@ describe('fixed fixtures', () => {
     'openai/tool-name',
     'openai/tool-count',
     'openai/strict-omitted',
+    'openai/invalid-schema',
+    'openai-strict/invalid-schema',
     'openai-strict/root-object',
     'openai-strict/missing-type',
     'openai-strict/size-limits',
     'anthropic/tool-name',
+    'anthropic/invalid-schema',
+    'anthropic-strict/empty-object',
     'anthropic-strict/additional-properties',
     'anthropic-strict/all-of',
     'anthropic-strict/enum-values',
@@ -312,6 +597,8 @@ describe('fixed fixtures', () => {
     'gemini/root-object',
     'gemini/tool-count',
     'mcp/tool-name',
+    'mcp/invalid-schema',
+    'mcp/composition-types',
     'mcp/root-object',
     'mcp/dialect',
     'mcp/remote-ref',

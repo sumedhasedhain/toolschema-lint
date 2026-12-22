@@ -6,7 +6,7 @@ import {
   type Effect,
   type Json,
   type JsonObject,
-  type Rewrite,
+  type Offer,
   type Severity,
   type Source,
   type Target,
@@ -18,10 +18,12 @@ import {
 import { quality } from './quality.ts';
 import * as fix from './rewrites.ts';
 import { cite } from './sources.ts';
-import { type Node, isObjectSchema, resolve, typesOf } from './walk.ts';
+import { type Reading, problems } from './valid.ts';
+import { type Facts, type Node, isObjectSchema, resolve, typesOf } from './walk.ts';
 
 export interface Report {
-  (at: { pointer: string; message: string; rewrite?: Rewrite | undefined }): void;
+  /** `at`: pointer of the schema that the rewrite changes, if it is not the one being checked. */
+  (f: { pointer: string; message: string; rewrite?: Offer; at?: string }): void;
 }
 /** One tool, with everything the rules need already computed. */
 export interface Context {
@@ -29,9 +31,19 @@ export interface Context {
   root: JsonObject;
   nodes: Node[];
   recursive: Set<string>;
-  /** Pointers into the document that some $ref in this schema points to. */
-  targets: string[];
-  refs: Set<string>;
+  facts: Facts;
+  /** An older $schema than 2020-12 is declared, and whether the schema reads differently under it. */
+  old: boolean;
+  oldMatters: boolean;
+  /** True if another schema describes the same value as this one. */
+  together: (n: Node) => boolean;
+  merged: Map<Node, Offer>;
+  /** Pointers into the document that some $ref points to, and everything above them. */
+  around: Set<string>;
+  /** Why it is not certain where every $ref points, or null. */
+  lost: string | null;
+  /** Why no rewrite can be shown to keep the meaning, or null. */
+  unreadable: string | null;
   room: fix.Room;
 }
 export interface Rule {
@@ -69,8 +81,15 @@ const properties = (s: JsonObject) => {
 };
 const optional = (s: JsonObject) => {
   const p = properties(s);
-  const required = own(s, 'required');
-  return p ? Object.keys(p).filter((k) => !Array.isArray(required) || !required.includes(k)) : [];
+  const list = own(s, 'required');
+  const required = new Set(Array.isArray(list) ? list : []);
+  return p ? Object.keys(p).filter((k) => !required.has(k)) : [];
+};
+/** A $ref that leads out of the schema, and not to an $id inside it. */
+const leaves = (n: Node, c: Context) => {
+  if (refTarget(n, c)?.kind !== 'external') return false;
+  const base = String(n.schema.$ref).split('#')[0] as string;
+  return !c.facts.ids.some((id) => id === base || id.endsWith('/' + base));
 };
 
 const STANDARD = set(
@@ -84,14 +103,14 @@ const STANDARD = set(
 );
 
 /** The best available rewrite for a keyword the target has no place for. */
-function remove(n: Node, c: Context, key: string): Rewrite | undefined {
+function remove(n: Node, c: Context, key: string): Offer {
   const s = n.schema;
   switch (key) {
     case '$ref':
       return fix.inlineRef(s, c.root, c.recursive, c.room);
     case '$defs':
     case 'definitions':
-      return fix.dropDefs(s, key, c.refs);
+      return fix.dropDefs(s, key);
     case 'const':
       return fix.constToEnum(s);
     case 'allOf':
@@ -109,8 +128,12 @@ function remove(n: Node, c: Context, key: string): Rewrite | undefined {
     case '$dynamicAnchor':
     case '$vocabulary':
       return undefined;
+    case '$schema':
+      return c.oldMatters
+        ? 'the schema uses keywords that the dialect it declares reads differently from 2020-12.'
+        : fix.demote(s, key);
     default:
-      return fix.demote(s, key);
+      return fix.demote(s, key, c.facts.keys.has('unevaluatedProperties'));
   }
 }
 
@@ -140,6 +163,36 @@ function name(
   };
 }
 
+/** One rule per provider for values that no reader of JSON Schema can make sense of. */
+function valid(
+  id: string,
+  targets: Target[],
+  effect: 'rejected' | 'undocumented',
+  source: Source,
+  reading: Reading = {},
+  note?: string,
+): Rule {
+  return {
+    id,
+    title: 'Every keyword needs a value of the right kind',
+    targets,
+    effect,
+    severity: effect === 'rejected' ? 'error' : 'warning',
+    source,
+    ...(note ? { note } : {}),
+    node: (n, c, report) => {
+      for (const p of problems(n.schema, { ...reading, old: c.old }))
+        // Anthropic's reference types the root's properties and required as "or null".
+        if (!(id.startsWith('anthropic') && n.via === '' && n.schema[p.key] === null))
+          report({
+            pointer: at(n, p.key),
+            message: p.message,
+            rewrite: p.key === 'type' ? fix.lowerType(n.schema) : undefined,
+          });
+    },
+  };
+}
+
 function rootObject(id: string, targets: Target[], source: Source): Rule {
   return {
     id,
@@ -157,13 +210,18 @@ function rootObject(id: string, targets: Target[], source: Source): Rule {
           });
         return;
       }
-      if (own(c.root, 'type') !== 'object')
+      const type = own(c.root, 'type');
+      // Google's own pages write both "object" and "OBJECT".
+      if (type !== 'object' && !(id.startsWith('gemini') && type === 'OBJECT'))
         report({
           pointer: t.schemaPointer,
           message: has(c.root, 'type')
-            ? `The root type is ${q(own(c.root, 'type'))}, not "object".`
+            ? `The root type is ${q(type)}, not "object".`
             : 'The root schema has no type. It must say "type": "object".',
-          rewrite: fix.setRootType(c.root),
+          rewrite:
+            typeof type === 'string' && type.toLowerCase() === 'object'
+              ? fix.lowerType(c.root)
+              : fix.setRootType(c.root),
         });
       else if (id === 'openai-strict/root-object' && has(c.root, 'anyOf'))
         report({
@@ -268,6 +326,26 @@ const openai: Rule[] = [
         });
     },
   },
+  valid(
+    'openai/invalid-schema',
+    ['openai'],
+    'undocumented',
+    cite(
+      'openaiChatReference',
+      'The parameters the functions accepts, described as a JSON Schema object.',
+    ),
+  ),
+  valid(
+    'openai-strict/invalid-schema',
+    ['openai-strict'],
+    'rejected',
+    cite(
+      'openaiSchemas',
+      'Structured Outputs supports these JSON Schema types and keywords. [...] If you turn on Structured Outputs by supplying strict: true and call the API with an unsupported JSON Schema, you will receive an error.',
+    ),
+    {},
+    'null is accepted as a type: it is not in the list, but the pages use it in examples.',
+  ),
   rootObject(
     'openai-strict/root-object',
     ['openai-strict'],
@@ -283,7 +361,7 @@ const openai: Rule[] = [
       'openaiFunctions',
       'additionalProperties must be set to false for each object in the parameters.',
     ),
-    node: (n, _c, report) => closed(n, report),
+    node: (n, c, report) => closed(n, c, report),
   },
   {
     id: 'openai-strict/all-required',
@@ -292,13 +370,13 @@ const openai: Rule[] = [
     effect: 'rejected',
     severity: 'error',
     source: cite('openaiFunctions', 'All fields in properties must be marked as required.'),
-    node: (n, _c, report) => {
+    node: (n, c, report) => {
       const missing = optional(n.schema);
       if (missing.length)
         report({
           pointer: at(n, 'properties'),
           message: `${missing.slice(0, 5).map(q).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''} ${missing.length > 1 ? 'are' : 'is'} not in required. Require ${missing.length > 1 ? 'them' : 'it'} and allow null instead.`,
-          rewrite: fix.requireAll(n.schema, missing),
+          rewrite: fix.requireAll(n.schema, missing, c.together(n)),
         });
     },
   },
@@ -361,9 +439,11 @@ const openai: Rule[] = [
     severity: 'info',
     source: cite(
       'openaiLintExample',
-      'If you get schema_ref_siblings, use the local $ref on its own or replace it with the full schema.',
+      'If you get schema_ref_siblings, use the local $ref on its own or replace it with the full schema. The check skips this warning under anyOf.',
     ),
+    note: 'Anything below an anyOf is skipped, as in the example linter.',
     node: (n, c, report) => {
+      for (let up: Node | null = n; up; up = up.parent) if (up.via === 'anyOf') return;
       const extra = Object.keys(n.schema).filter(
         (k) => k !== '$ref' && k !== '$defs' && k !== 'definitions',
       );
@@ -428,17 +508,42 @@ const openai: Rule[] = [
   },
 ];
 
-function closed(n: Node, report: Report) {
-  if (!isObjectSchema(n.schema) || own(n.schema, 'additionalProperties') === false) return;
-  const extra = own(n.schema, 'additionalProperties');
+const KEY_VALUE = 'use an array of {key, value} objects';
+
+function closed(n: Node, c: Context, report: Report) {
+  const s = n.schema;
+  if (!isObjectSchema(s) || own(s, 'additionalProperties') === false) return;
+  const together = c.together(n);
+  const close = fix.closeObject(s, n.via === '', together);
+  // The parts of an allOf share one value, so they are merged first and closed after that.
+  const holder = has(s, 'allOf') ? n : n.via === 'allOf' ? n.parent : null;
+  let merge: Offer;
+  if (typeof close !== 'object' && holder) {
+    // Every part asks for the same merge, and it costs as much as all of the parts.
+    if (!c.merged.has(holder)) c.merged.set(holder, fix.mergeAllOf(holder.schema));
+    merge = c.merged.get(holder);
+  }
   report({
-    pointer: has(n.schema, 'additionalProperties') ? at(n, 'additionalProperties') : n.pointer,
-    message: isObject(extra)
-      ? 'This is a map with arbitrary keys, which strict mode cannot express. Use an array of {key, value} objects.'
-      : 'This object must set additionalProperties to false.',
-    rewrite: fix.closeObject(n.schema, n.via === ''),
+    pointer: has(s, 'additionalProperties') ? at(n, 'additionalProperties') : n.pointer,
+    message: isObject(own(s, 'additionalProperties'))
+      ? `This is a map with arbitrary keys, which strict mode cannot express. To send one, ${KEY_VALUE}.`
+      : typeof close === 'string'
+        ? 'This object must set additionalProperties to false, but its keys are spread over several schemas. List all of them in one object.'
+        : empty(n)
+          ? `This object lists no keys. Strict mode needs additionalProperties: false, and then only {} fits. List the keys, or ${KEY_VALUE}.`
+          : 'This object must set additionalProperties to false.',
+    ...(typeof merge === 'object' && holder
+      ? { rewrite: merge, at: holder.pointer }
+      : { rewrite: close }),
   });
 }
+
+/** An object below the root that names no keys, here or in a schema it is combined with. */
+const empty = (n: Node) =>
+  n.via !== '' &&
+  isObjectSchema(n.schema) &&
+  !Object.keys(properties(n.schema) ?? {}).length &&
+  !['allOf', 'anyOf', 'oneOf', '$ref'].some((k) => has(n.schema, k));
 
 function format(n: Node, allowed: Set<string>, report: Report) {
   const f = own(n.schema, 'format');
@@ -504,6 +609,12 @@ const anthropic: Rule[] = [
     '1 to 128 letters, digits, underscores or dashes',
     cite('anthropicDefine', 'Must match the regex ^[a-zA-Z0-9_-]{1,128}$.'),
   ),
+  valid(
+    'anthropic/invalid-schema',
+    CLAUDE,
+    'undocumented',
+    cite('anthropicDefine', 'A JSON Schema object defining the expected parameters for the tool.'),
+  ),
   rootObject(
     'anthropic/root-object',
     CLAUDE,
@@ -519,7 +630,50 @@ const anthropic: Rule[] = [
       'anthropicRules',
       'required and additionalProperties (must be set to false for objects) [...] These features return a 400 error with details: [...] additionalProperties set to anything other than false',
     ),
-    node: (n, _c, report) => closed(n, report),
+    node: (n, c, report) => closed(n, c, report),
+  },
+  {
+    id: 'anthropic-strict/empty-object',
+    title: 'An object that lists no properties can only be {}',
+    targets: CLAUDE_STRICT,
+    effect: 'ignored',
+    severity: 'warning',
+    source: cite(
+      'anthropicRules',
+      "The API accepts an object with empty or missing properties, but Claude can only return {} for it. [...] If you don't know the keys in advance, use an array instead. Give each item a key and a value, as in this schema",
+    ),
+    note: 'The root is not reported, because that is how a tool without parameters looks.',
+    node: (n, c, report) => {
+      if (empty(n) && !isObject(own(n.schema, 'additionalProperties')) && !c.together(n))
+        report({
+          pointer: n.pointer,
+          message: `This object lists no properties, so Claude can only return {} for it. List the keys, or ${KEY_VALUE}.`,
+        });
+    },
+  },
+  {
+    id: 'anthropic-strict/property-order',
+    title: 'Optional properties belong after the required ones',
+    targets: ['anthropic-strict'],
+    effect: 'advice',
+    severity: 'warning',
+    source: cite(
+      'anthropicRules',
+      "It can skip an optional property, and it can't go back to that property after it writes a later one. [...] If Claude starts with name, the output can't include notes, even when your input has a value for it. [...] If you keep optional properties, list them after the required ones.",
+    ),
+    note: 'The page limits this to Claude 5.5 and earlier models.',
+    node: (n, _c, report) => {
+      const names = Object.keys(properties(n.schema) ?? {});
+      const skippable = new Set(optional(n.schema));
+      const last = names.findLastIndex((k) => !skippable.has(k));
+      const early = names.slice(0, Math.max(last, 0)).filter((k) => skippable.has(k));
+      if (early.length)
+        report({
+          pointer: ptr(n.pointer, 'properties', early[0] as string),
+          message: `${early.slice(0, 5).map(q).join(', ')}${early.length > 5 ? ` and ${early.length - 5} more` : ''}: optional, but listed before the required ${q(names[last])}. If Claude writes that first, the optional value is lost without an error.`,
+          rewrite: fix.requiredFirst(n.schema),
+        });
+    },
   },
   {
     id: 'anthropic-strict/unsupported-keyword',
@@ -609,19 +763,30 @@ const anthropic: Rule[] = [
       'anthropicRules',
       'These features return a 400 error with details: [...] allOf with schemas that conflict (for example, different type values) [...] allOf with two or more schemas when one of them directly contains $ref, anyOf, or allOf',
     ),
-    note: 'The only conflict checked is different type values.',
+    note: 'Two conflicts are checked: different type values, and a part that is closed although another part requires a key it does not list.',
     node: (n, _c, report) => {
       const parts = own(n.schema, 'allOf');
       if (!Array.isArray(parts)) return;
       const list = parts.filter(isObject);
       const types = new Set(list.map((p) => typesOf(p).sort().join()).filter(Boolean));
       const nested = list.some((p) => has(p, '$ref') || has(p, 'anyOf') || has(p, 'allOf'));
+      const required = new Set(
+        [n.schema, ...list].flatMap((p) => (Array.isArray(p.required) ? p.required : [])),
+      );
+      const shut = list.some((p) => {
+        if (own(p, 'additionalProperties') !== false || has(p, 'patternProperties')) return false;
+        const known = properties(p) ?? {};
+        for (const k of required) if (!has(known, String(k))) return true;
+        return false;
+      });
       const why =
         types.size > 1
           ? 'The allOf parts have different types.'
-          : parts.length > 1 && nested
-            ? 'An allOf with several parts has a part that contains $ref, anyOf or allOf.'
-            : null;
+          : shut
+            ? 'One allOf part refuses a key that another one requires, so no value fits.'
+            : parts.length > 1 && nested
+              ? 'An allOf with several parts has a part that contains $ref, anyOf or allOf.'
+              : null;
       if (why)
         report({
           pointer: at(n, 'allOf'),
@@ -722,7 +887,7 @@ const anthropic: Rule[] = [
     severity: 'error',
     source: cite('anthropicRules', "External $ref (for example, '$ref': 'http://...')"),
     node: (n, c, report) => {
-      if (refTarget(n, c)?.kind === 'external')
+      if (leaves(n, c))
         report({
           pointer: at(n, '$ref'),
           message: `${q(own(n.schema, '$ref'))} is outside this schema. Copy the definition into $defs.`,
@@ -938,7 +1103,7 @@ const gemini: Rule[] = [
       'geminiReference',
       'description: required string [...] A brief description of the function.',
     ),
-    note: 'The page marks the field as required and does not state the error.',
+    note: 'The page marks the field as required. It does not name an error.',
     tool: (t, _c, report) => {
       if (!t.description?.trim())
         report({
@@ -947,6 +1112,28 @@ const gemini: Rule[] = [
         });
     },
   },
+  valid(
+    'gemini/invalid-schema',
+    ['gemini'],
+    'undocumented',
+    cite(
+      'geminiReference',
+      'STRING: String type. [...] NUMBER: Number type. [...] INTEGER: Integer type. [...] BOOLEAN: Boolean type. [...] ARRAY: Array type. [...] OBJECT: Object type. [...] NULL: Null type. [...] maxItems: string',
+    ),
+    { upper: true, counts: true },
+    "Types are accepted all in upper case, as in this reference, and all in lower case, as in most of Google's examples. Counts such as minItems may be strings of digits, because the reference types them as strings.",
+  ),
+  valid(
+    'gemini/invalid-json-schema',
+    ['gemini-json'],
+    'undocumented',
+    cite(
+      'geminiSubset',
+      'The following values of type are supported: [...] string [...] number [...] integer [...] boolean [...] object [...] array [...] null',
+    ),
+    {},
+    'Stated for structured output. One example on the function calling page has types in upper case, so a root "OBJECT" is not reported as refused.',
+  ),
   rootObject(
     'gemini/root-object',
     GEMINI,
@@ -1152,6 +1339,36 @@ const mcp: Rule[] = [
       'Tool arguments are always JSON objects, so type: "object" is required at the root.',
     ),
   ),
+  valid(
+    'mcp/invalid-schema',
+    ['mcp'],
+    'rejected',
+    cite('mcpBasic', 'Schemas MUST be valid according to their declared or default dialect'),
+    {},
+    'Checked: the kind of value each keyword has. Not checked: whether pattern is a valid regular expression.',
+  ),
+  {
+    id: 'mcp/composition-types',
+    title: 'Keep properties at the root and out of union branches',
+    targets: ['mcp'],
+    effect: 'advice',
+    severity: 'info',
+    source: cite(
+      'mcpSchema',
+      'When using composition keywords, declare properties at the schema root and keep the branches to presence assertions such as required.',
+    ),
+    note: 'Only allOf, anyOf and oneOf at the root are checked.',
+    tool: (t, c, report) => {
+      for (const k of ['allOf', 'anyOf', 'oneOf']) {
+        const list = c && own(c.root, k);
+        if (Array.isArray(list) && list.some((b) => isObject(b) && has(b, 'properties')))
+          report({
+            pointer: ptr(t.schemaPointer, k),
+            message: `A branch of the root ${k} defines properties. Define them at the root, and use branches only for required.`,
+          });
+      }
+    },
+  },
   {
     id: 'mcp/no-parameters',
     title: 'Say explicitly that a tool takes no parameters',
@@ -1168,7 +1385,7 @@ const mcp: Rule[] = [
           pointer: t.schemaPointer,
           message:
             'This accepts any object. For a tool without parameters, add "additionalProperties": false.',
-          rewrite: fix.closeObject(c.root, true),
+          rewrite: fix.closeObject(c.root, true, false),
         });
     },
   },
@@ -1196,20 +1413,21 @@ const mcp: Rule[] = [
   },
   {
     id: 'mcp/remote-ref',
-    title: 'Clients must not fetch a remote $ref',
+    title: 'Clients must not fetch a remote $ref, and should refuse the schema',
     targets: ['mcp'],
-    effect: 'ignored',
+    effect: 'advice',
     severity: 'warning',
     source: cite(
       'mcpBasic',
-      'Implementations MUST NOT automatically dereference $ref values that resolve to a network URI.',
+      'Implementations MUST NOT automatically dereference $ref values that resolve to a network URI. [...] Schemas that fail to validate due to an unresolved external $ref SHOULD be rejected rather than silently treated as permissive.',
     ),
+    note: 'Advice and not "rejected", because the page says SHOULD and lets clients offer an opt-in to fetch.',
     node: (n, c, report) => {
       const ref = own(n.schema, '$ref');
-      if (refTarget(n, c)?.kind === 'external' && /^(https?:)?\/\//i.test(String(ref)))
+      if (leaves(n, c) && /^(https?:)?\/\//i.test(String(ref)))
         report({
           pointer: at(n, '$ref'),
-          message: `${q(ref)} is on the network, and clients must not fetch it by default. Copy it into $defs.`,
+          message: `${q(ref)} is on the network, and clients must not fetch it by default and should then refuse the schema. Copy it into $defs.`,
         });
     },
   },

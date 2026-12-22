@@ -75,7 +75,8 @@ export const quality: Rule[] = [
     severity: 'error',
     node: (n, c, report) => {
       const ref = own(n.schema, '$ref');
-      if (typeof ref === 'string' && resolve(c.root, ref).kind === 'missing')
+      // Inside a schema with its own $id, "#/..." starts somewhere else.
+      if (typeof ref === 'string' && !c.facts.scope && resolve(c.root, ref).kind === 'missing')
         report({
           pointer: ptr(n.pointer, '$ref'),
           message: `${q(ref)} does not exist in this schema. References are resolved from the schema root.`,
