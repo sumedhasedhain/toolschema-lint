@@ -153,16 +153,24 @@ describe('hostile input', () => {
       ]),
     ) as Json;
     const start = performance.now();
-    let result: string;
-    try {
-      result = JSON.stringify(fix([tool(obj({ $ref: '#/$defs/d0' }, { $defs }))], 'gemini').doc);
-    } catch (e) {
-      result = (e as Error).message;
-    }
+    const { doc, applied } = fix([tool(obj({ $ref: '#/$defs/d0' }, { $defs }))], 'gemini');
+    const result = JSON.stringify(doc);
+    expect(applied.length).toBeGreaterThan(10);
     expect(result).toMatch(/\$ref/);
     expect(result.length).toBeLessThan(LIMITS.bytes);
     expect(performance.now() - start).toBeLessThan(20_000);
   }, 30_000);
+
+  it('leaves references that would nest too deeply', () => {
+    const $defs = Object.fromEntries(
+      Array.from({ length: 150 }, (_, i) => [
+        `d${i}`,
+        i === 149 ? { type: 'string' } : { type: 'array', items: { $ref: `#/$defs/d${i + 1}` } },
+      ]),
+    ) as Json;
+    const { doc } = fix([tool(obj({ $ref: '#/$defs/d0' }, { $defs }))], 'gemini');
+    expect(JSON.stringify(doc)).toContain('$ref');
+  });
 
   it('does not pollute prototypes', () => {
     const text = `[{"name":"f","description":"d","input_schema":{"type":"object",

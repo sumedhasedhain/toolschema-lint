@@ -14,7 +14,7 @@ import {
   own,
   put,
 } from './model.ts';
-import { resolve, typesOf } from './walk.ts';
+import { resolve, typesOf, walk } from './walk.ts';
 
 /** Keywords that never affect validation. */
 export const ANNOTATIONS = new Set([
@@ -117,19 +117,50 @@ export function inclusiveBound(s: JsonObject, key: string): Rewrite {
   return demote(s, key);
 }
 
+/**
+ * How much one schema may still grow in a pass. Definitions that use each other can multiply at
+ * every step. The first copy that does not fit ends inlining for the pass, so the work is bounded
+ * by the limits and not by the number of references.
+ */
+export class Room {
+  #root: JsonObject;
+  #left: { values: number; depth: number; refs: number } | null = null;
+  #full = false;
+  constructor(root: JsonObject) {
+    this.#root = root;
+  }
+  take(part: JsonObject): boolean {
+    if (this.#full) return false;
+    const refs = (x: JsonObject) => walk(x, '').filter((n) => Object.hasOwn(n.schema, '$ref'));
+    if (!this.#left) {
+      const all = measure(this.#root);
+      this.#left = {
+        values: LIMITS.values / 4 - all.values,
+        depth: LIMITS.depth - 10 - all.depth,
+        refs: LIMITS.refs - refs(this.#root).length,
+      };
+    }
+    const size = measure(part);
+    this.#left.values -= size.values;
+    this.#left.refs -= refs(part).length;
+    this.#full = this.#left.values < 0 || this.#left.refs < 0 || this.#left.depth - size.depth < 0;
+    return !this.#full;
+  }
+}
+
 /** Copies a non-recursive definition over its $ref. */
 export function inlineRef(
   s: JsonObject,
   root: JsonObject,
   recursive: Set<string>,
+  room: Room,
 ): Rewrite | undefined {
   const r = resolve(root, String(s.$ref));
   if (r.kind !== 'local' || recursive.has(r.pointer) || r.pointer === '') return undefined;
   if (Object.keys(s).some((k) => k !== '$ref' && isAssertion(k))) return undefined;
   if (Object.keys(r.schema).some((k) => CONTAINERS.has(k))) return undefined;
   return safe(`Inlined ${show(s.$ref as Json)}.`, () => {
-    // Definitions that reference each other can double in size at every step.
-    if (measure(root).values + measure(r.schema).values > LIMITS.values / 4) return false;
+    if (!room.take(r.schema)) return false;
     const rest = clone(s);
     delete rest.$ref;
     replaceAll(s, { ...clone(r.schema), ...rest });

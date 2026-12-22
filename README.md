@@ -14,7 +14,7 @@ It is for people who ship tools or MCP servers to more than one model provider.
 
 ## Quick start
 
-You need Node.js 22 or later. The package is not on npm yet, so build it from the repository:
+You need Node.js 24 or later. The package is not on npm yet, so build it from the repository:
 
 ```sh
 git clone https://github.com/sumedhasedhain/toolschema-lint

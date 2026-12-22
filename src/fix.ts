@@ -1,4 +1,4 @@
-import type { Format, Json, Target } from './model.ts';
+import type { Finding, Format, Json, Target } from './model.ts';
 import { InputError } from './model.ts';
 import { extract } from './input.ts';
 import { lint } from './lint.ts';
@@ -34,7 +34,15 @@ export function fix(
   for (let pass = 0; pass < 5000; pass++) {
     const touched: string[] = [];
     let held = 0;
-    const findings = lint(extract(copy, options.from), { targets: [target], quality: false });
+    let findings: Finding[];
+    try {
+      findings = lint(extract(copy, options.from), { targets: [target], quality: false });
+    } catch (e) {
+      if (!pass || !(e instanceof InputError)) throw e;
+      throw new InputError(
+        'Rewriting makes this file too large, so nothing was changed. Split the tool list and try again.',
+      );
+    }
     for (const f of findings) {
       if (!f.rewrite) continue;
       if (f.rewrite.kind === 'changes' && !options.allowChanges) {

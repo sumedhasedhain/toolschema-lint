@@ -40,17 +40,17 @@ does. Moving text into a description is not counted as a change of meaning; remo
 
 ## Hostile input
 
-| Risk                                | Guard                                                                     |
-| ----------------------------------- | ------------------------------------------------------------------------- |
-| Deep nesting                        | Depth is measured with a loop, limit 100, before any recursive code runs  |
-| Large files                         | 5 MB, 200,000 values, 2,000 tools, 2,000 `$ref` per tool                  |
-| `$ref` cycles                       | Found on a graph of targets; recursive targets are never inlined          |
-| Exponential `$ref` expansion        | Inlining stops when the schema would pass 50,000 values                   |
-| `__proto__`, `constructor` as names | Own-property reads, and writes through `defineProperty`                   |
-| Slow regular expressions            | A `pattern` from the input is read as text and never run                  |
-| Remote `$ref`                       | Never fetched. The built page also has a policy with `connect-src 'none'` |
-| Terminal control characters         | Escaped in text output                                                    |
-| HTML in names                       | The page only creates text nodes                                          |
+| Risk                                | Guard                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| Deep nesting                        | Depth is measured with a loop, limit 100, before any recursive code runs       |
+| Large files                         | 5 MB, 200,000 values, 2,000 tools, 2,000 `$ref` per tool                       |
+| `$ref` cycles                       | Found on a graph of targets; recursive targets are never inlined               |
+| Exponential `$ref` expansion        | Inlining stops before a schema passes 50,000 values, 90 levels or 2,000 `$ref` |
+| `__proto__`, `constructor` as names | Own-property reads, and writes through `defineProperty`                        |
+| Slow regular expressions            | A `pattern` from the input is read as text and never run                       |
+| Remote `$ref`                       | Never fetched. The built page also has a policy with `connect-src 'none'`      |
+| Terminal control characters         | Escaped in text output                                                         |
+| HTML in names                       | The page only creates text nodes                                               |
 
 ## Playground
 

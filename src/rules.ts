@@ -30,6 +30,7 @@ export interface Context {
   nodes: Node[];
   recursive: Set<string>;
   refs: Set<string>;
+  room: fix.Room;
 }
 export interface Rule {
   id: string;
@@ -85,7 +86,7 @@ function remove(n: Node, c: Context, key: string): Rewrite | undefined {
   const s = n.schema;
   switch (key) {
     case '$ref':
-      return fix.inlineRef(s, c.root, c.recursive);
+      return fix.inlineRef(s, c.root, c.recursive, c.room);
     case '$defs':
     case 'definitions':
       return fix.dropDefs(s, key, c.refs);
@@ -363,7 +364,7 @@ const openai: Rule[] = [
         report({
           pointer: at(n, '$ref'),
           message: `$ref has siblings (${extra.slice(0, 4).join(', ')}). OpenAI's example linter says to use $ref on its own or write the schema out.`,
-          rewrite: fix.inlineRef(n.schema, c.root, c.recursive),
+          rewrite: fix.inlineRef(n.schema, c.root, c.recursive, c.room),
         });
     },
   },

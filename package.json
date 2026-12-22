@@ -7,7 +7,7 @@
   "author": "Sumedha Sedhain",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "bin": {
     "toolschema-lint": "dist/cli.js"

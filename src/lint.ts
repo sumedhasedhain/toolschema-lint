@@ -10,6 +10,7 @@ import {
 } from './model.ts';
 import type { Parsed } from './input.ts';
 import { type Context, RULES, type Rule } from './rules.ts';
+import { Room } from './rewrites.ts';
 import { recursiveTargets, walk } from './walk.ts';
 
 export interface LintOptions {
@@ -31,6 +32,7 @@ function context(tool: Tool): Context | null {
     root: tool.schema,
     nodes,
     refs,
+    room: new Room(tool.schema),
     recursive: recursiveTargets(tool.schema, nodes, tool.schemaPointer),
   };
 }
