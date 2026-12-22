@@ -134,6 +134,7 @@ function main(): number {
           allowChanges: o['allow-changes'],
           ...(from ? { from } : {}),
         });
+        if (r.applied.length) checkNumbers(text);
         for (const a of r.applied)
           process.stderr.write(
             `${a.kind === 'safe' ? 'fixed' : 'warning: meaning changed'} ${printable(`${a.pointer} ${a.rule}: ${a.note}`)}\n`,
@@ -147,7 +148,6 @@ function main(): number {
             `${r.held} more rewrite${r.held === 1 ? ' changes' : 's change'} what the schema accepts. Review, then add --allow-changes.\n`,
           );
         if (r.applied.length) {
-          checkNumbers(text);
           const indent = /^\{?\[?\r?\n([ \t]+)/.exec(text)?.[1] ?? 2;
           text = JSON.stringify(r.doc, null, indent) + '\n';
           parsed = extract(parseJson(text), from);

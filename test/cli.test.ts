@@ -137,6 +137,7 @@ describe('--fix', () => {
       const r = run([f, ...args]);
       expect(r.status).toBe(2);
       expect(r.stderr).toContain(n);
+      expect(r.stderr).not.toMatch(/^fixed/m);
       expect(r.stderr).toMatch(/big\.json: line 1/);
       expect(readFileSync(join(dir, f), 'utf8')).toBe(before);
     }
