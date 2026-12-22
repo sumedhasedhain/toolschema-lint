@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>toolschema-lint</title>
+    <meta
+      name="description"
+      content="Check LLM tool definitions against what each provider's documentation says it accepts."
+    />
+    <link rel="icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>toolschema-lint</h1>
+      <p>Checked in this page. Nothing you paste is sent anywhere.</p>
+      <div class="controls">
+        <label
+          >Sample
+          <select id="sample"></select
+        ></label>
+        <label
+          >Read as
+          <select id="from">
+            <option value="">detect</option>
+          </select></label
+        >
+      </div>
+    </header>
+    <main>
+      <section class="proof" aria-labelledby="proof-title">
+        <h2 id="proof-title">Tool definitions</h2>
+        <div class="sheet">
+          <div id="gutter" aria-hidden="true"></div>
+          <textarea
+            id="source"
+            aria-labelledby="proof-title"
+            aria-describedby="status"
+            spellcheck="false"
+            autocomplete="off"
+            wrap="off"
+            placeholder="Paste a tools array, a request body, or an MCP tools/list response."
+          ></textarea>
+        </div>
+        <p id="status" role="status"></p>
+      </section>
+      <section class="marks" aria-label="Results">
+        <div id="results"></div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

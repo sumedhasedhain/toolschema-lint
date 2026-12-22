@@ -64,6 +64,7 @@ export function nearest(positions: Map<string, Position>, pointer: string): Posi
 
 export const count = (findings: Finding[], s: Severity) =>
   findings.filter((f) => f.severity === s).length;
+const width = (t: Target) => Math.max(t.length, 'rejected'.length);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function toText(reports: FileReport[], targets: Target[]): string {
@@ -81,12 +82,14 @@ export function toText(reports: FileReport[], targets: Target[]): string {
     const label = (t: Tool | null) =>
       t ? printable(t.name || '(no name)').slice(0, 32) : '(all tools)';
     const w = Math.max(4, ...rows.map((x) => label(x.tool).length));
-    out.push(`  ${'tool'.padEnd(w)}  ${targets.join('  ')}`);
+    out.push(
+      `  ${'tool'.padEnd(w)}  ${targets.map((t) => t.padEnd(width(t))).join('  ')}`.trimEnd(),
+    );
     for (const row of rows)
       out.push(
         `  ${label(row.tool).padEnd(w)}  ${row.cells
           .map((c) =>
-            (c.verdict === 'undocumented' ? 'unlisted' : c.verdict).padEnd(c.target.length),
+            (c.verdict === 'undocumented' ? 'unlisted' : c.verdict).padEnd(width(c.target)),
           )
           .join('  ')}`.trimEnd(),
       );
@@ -101,11 +104,14 @@ export function toText(reports: FileReport[], targets: Target[]): string {
         : '';
       out.push(
         `${printable(r.file)}:${p.line}:${p.column} ${f.severity} ${f.rule}${fixable}`,
-        `  ${f.tool === null ? '' : printable(f.tool || '(no name)') + ': '}${printable(f.message)}`,
+        `  ${f.tool === null ? '' : printable(f.tool || '(no name)') + ': '}${printable(f.message)}` +
+          (f.targets.length ? ` (${f.targets.join(', ')})` : ''),
       );
-      if (f.source)
-        out.push(`  ${f.targets.join(', ')} | ${f.source.url} (checked ${f.source.checked})`);
     }
+    const cited = new Map(findings.flatMap((f) => (f.source ? [[f.rule, f.source] as const] : [])));
+    if (cited.size) out.push('', 'Sources');
+    for (const [rule, source] of cited)
+      out.push(`  ${rule}: ${source.url} (checked ${source.checked})`);
     if (findings.length) out.push('');
     out.push(
       findings.length

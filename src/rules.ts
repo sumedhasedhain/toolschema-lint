@@ -289,7 +289,7 @@ const openai: Rule[] = [
       if (missing.length)
         report({
           pointer: at(n, 'properties'),
-          message: `${missing.slice(0, 5).map(q).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''} ${missing.length > 1 ? 'are' : 'is'} not in required. Require it and allow null instead.`,
+          message: `${missing.slice(0, 5).map(q).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''} ${missing.length > 1 ? 'are' : 'is'} not in required. Require ${missing.length > 1 ? 'them' : 'it'} and allow null instead.`,
           rewrite: fix.requireAll(n.schema, missing),
         });
     },
